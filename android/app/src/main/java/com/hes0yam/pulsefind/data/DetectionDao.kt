@@ -14,7 +14,7 @@ interface DetectionDao {
     fun observeAll(): Flow<List<Detection>>
 
     @Query("SELECT * FROM detections WHERE deviceAddress = :address ORDER BY timestampMillis DESC LIMIT 1")
-    suspend fun lastForDevice(address: String): Detection?
+    fun observeLastForDevice(address: String): Flow<Detection?>
 
     @Query("DELETE FROM detections")
     suspend fun clearAll()

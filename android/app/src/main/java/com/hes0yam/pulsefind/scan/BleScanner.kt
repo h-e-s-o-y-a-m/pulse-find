@@ -82,10 +82,7 @@ class BleScanner(context: Context) {
             lastSeenAtMillis = System.currentTimeMillis(),
         )
 
-        _devices.update { current ->
-            val withoutExisting = current.filterNot { it.address == address }
-            (withoutExisting + entry).sortedByDescending { it.smoothedRssi }
-        }
+        _devices.update { current -> current.upsertSorted(entry) }
     }
 
     @SuppressLint("MissingPermission") // caller-verified, see class doc

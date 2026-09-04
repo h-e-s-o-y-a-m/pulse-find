@@ -58,8 +58,9 @@ private data class OnboardingPage(
 // physically can't do, what a dead/cased device can't do, why the signal
 // meter is a proximity index rather than meters, and where the whole
 // product's range ends. Honest-expectations copy on purpose — see AGENTS.md
-// once written, and the "Стохастическая природа RSSI" / "Аппаратная
-// слепота" sections of the tech spec for why each claim is worded this way.
+// ("не переводить RSSI в метры") and docs/tech-spec-summary.md's
+// "Стохастическая природа RSSI" / "Аппаратная слепота" sections for why
+// each claim is worded this way.
 private val pages = listOf(
     OnboardingPage(Icons.Filled.SettingsInputAntenna, R.string.onboarding_title_1, R.string.onboarding_body_1),
     OnboardingPage(Icons.Filled.BatteryAlert, R.string.onboarding_title_2, R.string.onboarding_body_2),

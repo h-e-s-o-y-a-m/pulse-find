@@ -15,3 +15,14 @@ data class BleDevice(
 ) {
     val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: "Неизвестное устройство"
 }
+
+/**
+ * Replaces any existing entry for [entry]'s address with [entry] and
+ * re-sorts strongest-signal-first. Pulled out of [BleScanner] as a pure
+ * function (no Android framework types involved) so the dedupe/ordering
+ * behavior is unit testable without a real [android.bluetooth.le.ScanResult].
+ */
+fun List<BleDevice>.upsertSorted(entry: BleDevice): List<BleDevice> =
+    filterNot { it.address == entry.address }
+        .plus(entry)
+        .sortedByDescending { it.smoothedRssi }

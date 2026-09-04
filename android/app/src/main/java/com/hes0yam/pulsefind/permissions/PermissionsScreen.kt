@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,7 +51,7 @@ fun PermissionsScreen(onRequestPermissions: () -> Unit) {
             Icon(Icons.Filled.Bluetooth, contentDescription = null, tint = PulseBlue, modifier = Modifier.size(44.dp))
         }
 
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         Text(
             text = stringResource(R.string.permission_title),
@@ -59,7 +60,7 @@ fun PermissionsScreen(onRequestPermissions: () -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
         )
 
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = stringResource(R.string.permission_body),
@@ -68,7 +69,7 @@ fun PermissionsScreen(onRequestPermissions: () -> Unit) {
             color = PulseTextSecondary,
         )
 
-        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         Button(
             onClick = onRequestPermissions,

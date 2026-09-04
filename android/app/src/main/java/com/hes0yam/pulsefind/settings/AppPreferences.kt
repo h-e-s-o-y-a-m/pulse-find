@@ -14,6 +14,15 @@ private val Context.dataStore by preferencesDataStore(name = "pulsefind_prefs")
 enum class DeviceFilterMode { ALL, PAIRED_ONLY }
 
 /**
+ * Pure parsing with a safe fallback, pulled out of the DataStore Flow so it
+ * can be unit tested directly — a stored value from a future app version
+ * with a renamed/removed enum constant should fall back to ALL rather than
+ * crash the preferences flow for every screen that reads it.
+ */
+fun parseDeviceFilterMode(raw: String?): DeviceFilterMode =
+    raw?.let { runCatching { DeviceFilterMode.valueOf(it) }.getOrNull() } ?: DeviceFilterMode.ALL
+
+/**
  * Single source of truth for PulseFind's local, on-device settings. All
  * preferences share one DataStore file — androidx.datastore only allows one
  * active DataStore per file name per process, so every preference class
@@ -29,8 +38,7 @@ class AppPreferences(private val context: Context) {
     }
 
     val deviceFilterMode: Flow<DeviceFilterMode> = context.dataStore.data.map { prefs ->
-        prefs[KEY_DEVICE_FILTER_MODE]?.let { runCatching { DeviceFilterMode.valueOf(it) }.getOrNull() }
-            ?: DeviceFilterMode.ALL
+        parseDeviceFilterMode(prefs[KEY_DEVICE_FILTER_MODE])
     }
 
     suspend fun setDeviceFilterMode(mode: DeviceFilterMode) {
