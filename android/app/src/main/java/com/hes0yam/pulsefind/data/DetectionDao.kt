@@ -15,4 +15,7 @@ interface DetectionDao {
 
     @Query("SELECT * FROM detections WHERE deviceAddress = :address ORDER BY timestampMillis DESC LIMIT 1")
     suspend fun lastForDevice(address: String): Detection?
+
+    @Query("DELETE FROM detections")
+    suspend fun clearAll()
 }

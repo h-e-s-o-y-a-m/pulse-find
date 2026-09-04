@@ -24,4 +24,13 @@ object RequiredPermissions {
     fun allGranted(context: Context): Boolean = list().all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
+
+    /** Separate from [allGranted] — background location is requested in its own follow-up step, see MainActivity. */
+    fun isBackgroundLocationGranted(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
 }

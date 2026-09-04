@@ -1,5 +1,6 @@
 package com.hes0yam.pulsefind.scan
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -31,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.search.ActiveSearchService
+import com.hes0yam.pulsefind.settings.AppPreferences
+import com.hes0yam.pulsefind.settings.DeviceFilterMode
 import com.hes0yam.pulsefind.signal.ProximityLevel
 import com.hes0yam.pulsefind.ui.theme.PulseAmber
 import com.hes0yam.pulsefind.ui.theme.PulseGreen
@@ -53,23 +59,31 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun ScanScreen(
     onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onReplayOnboarding: () -> Unit,
     onSelectDevice: (BleDevice) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val preferences = remember { AppPreferences(context) }
+    val filterMode by preferences.deviceFilterMode.collectAsStateWithLifecycle(initialValue = DeviceFilterMode.ALL)
+
     // Scanning is owned by ActiveSearchService (the tech spec's "second
     // contour" — a typed foreground service, alive only while a search
     // screen is open) rather than a scanner local to this composable, so
     // the same live results keep flowing when the user drills into
     // ActiveSearchScreen for a specific device.
     var isScanning by remember { mutableStateOf(ActiveSearchService.sharedScanner != null) }
-    val devices by remember {
+    val allDevices by remember {
         ActiveSearchService.sharedScannerFlow.flatMapLatest { it?.devices ?: MutableStateFlow(emptyList()) }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val devices = if (filterMode == DeviceFilterMode.PAIRED_ONLY) allDevices.filter { it.isBonded } else allDevices
 
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(isScanning) {
@@ -101,8 +115,16 @@ fun ScanScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            IconButton(onClick = onOpenHistory) {
-                Icon(Icons.Filled.History, contentDescription = null, tint = PulseTextSecondary)
+            Row {
+                IconButton(onClick = onReplayOnboarding) {
+                    Icon(Icons.Filled.HelpOutline, contentDescription = "Показать введение ещё раз", tint = PulseTextSecondary)
+                }
+                IconButton(onClick = onOpenHistory) {
+                    Icon(Icons.Filled.History, contentDescription = "История", tint = PulseTextSecondary)
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Настройки", tint = PulseTextSecondary)
+                }
             }
         }
 
@@ -138,11 +160,23 @@ fun ScanScreen(
             color = PulseTextSecondary,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        DeviceFilterToggle(
+            mode = filterMode,
+            onModeChange = { mode -> scope.launch { preferences.setDeviceFilterMode(mode) } },
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         if (devices.isEmpty()) {
+            val emptyText = if (filterMode == DeviceFilterMode.PAIRED_ONLY && allDevices.isNotEmpty()) {
+                "Среди найденных поблизости нет сопряжённых устройств. Переключитесь на «Все», чтобы увидеть остальные."
+            } else {
+                stringResource(R.string.scan_empty)
+            }
             Text(
-                text = stringResource(R.string.scan_empty),
+                text = emptyText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = PulseTextSecondary,
                 modifier = Modifier.padding(vertical = 24.dp),
@@ -247,5 +281,57 @@ private fun SignalBars(level: ProximityLevel, rssi: Int) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Two-segment pill switch between "all nearby BLE devices" and "paired
+ * only" — styled to match the rest of the app (dark pill track, PulseGreen
+ * fill on the active segment) rather than a stock Material switch, since
+ * this reads more like a filter chip than an on/off setting.
+ */
+@Composable
+private fun DeviceFilterToggle(mode: DeviceFilterMode, onModeChange: (DeviceFilterMode) -> Unit) {
+    Row(
+        modifier = Modifier
+            .background(PulseSurfaceVariant, RoundedCornerShape(20.dp))
+            .padding(3.dp),
+    ) {
+        FilterSegment(
+            label = "Все",
+            selected = mode == DeviceFilterMode.ALL,
+            onClick = { onModeChange(DeviceFilterMode.ALL) },
+        )
+        FilterSegment(
+            label = "Сопряжённые",
+            selected = mode == DeviceFilterMode.PAIRED_ONLY,
+            onClick = { onModeChange(DeviceFilterMode.PAIRED_ONLY) },
+        )
+    }
+}
+
+@Composable
+private fun FilterSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    val backgroundColor by animateColorAsState(
+        targetValue = if (selected) PulseGreen else PulseSurfaceVariant,
+        label = "filterSegmentBackground",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else PulseTextSecondary,
+        label = "filterSegmentContent",
+    )
+    Box(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .background(backgroundColor, RoundedCornerShape(17.dp))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
     }
 }
