@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Active search contour (foreground only): live BLE scan while the
+         search screen is open. No neverForLocation flag — per the tech
+         spec, that flag makes the system silently drop iBeacon/third-party
+         BLE tags from scan results, which defeats the "find any nearby
+         accessory" use case. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Background contour: a single one-shot location fetch, taken only at
+         the moment ACTION_ACL_DISCONNECTED fires for a paired device — not
+         continuous background scanning. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.PulseFind">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Foreground service for the active-localization contour only —
+             started when the user opens the search screen, stopped the
+             moment they leave it. Typed connectedDevice per Android 14+
+             requirements (see AGENTS.md / tech spec). -->
+        <service
+            android:name=".search.ActiveSearchService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Background contour: reacts to the system's own
+             ACTION_ACL_DISCONNECTED broadcast for already-paired devices.
+             No polling, no persistent scan — zero idle battery cost. -->
+        <receiver
+            android:name=".background.DeviceDisconnectReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

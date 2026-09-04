@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PulseFind</string>
+
+    <!-- Onboarding: honest expectations, per tech spec "Превентивный онбординг" -->
+    <string name="onboarding_title_1">Bluetooth — это радио, а не рентген</string>
+    <string name="onboarding_body_1">Сигнал не проходит сквозь металлические экраны, толстые бетонные стены и воду. Если устройство за такой преградой, найти его будет сложнее или не получится совсем.</string>
+
+    <string name="onboarding_title_2">Разряженное устройство не отвечает</string>
+    <string name="onboarding_body_2">Полностью севшая батарея и наушники, убранные в закрытый кейс без своего Bluetooth-модуля, физически не передают радиосигнал. В этих случаях PulseFind покажет только точку и время последней радиофиксации на карте — не сможет найти вещь в реальном времени.</string>
+
+    <string name="onboarding_title_3">Сила сигнала ≠ точные метры</string>
+    <string name="onboarding_body_3">Радиоволны отражаются от стен и мебели, поэтому сырой RSSI скачет. Вместо ложных «1.2 метра» PulseFind показывает сглаженный индекс близости — Холодно / Тепло / Горячо — и усиливает вибрацию по мере приближения.</string>
+
+    <string name="onboarding_title_4">Не замена GPS-трекеру</string>
+    <string name="onboarding_body_4">PulseFind работает в пределах дальности Bluetooth вашего смартфона — обычно это несколько десятков метров в помещении. Для поиска вещей за городом или в другом районе нужен отдельный GPS-маяк.</string>
+
+    <string name="onboarding_cta_next">Далее</string>
+    <string name="onboarding_cta_start">Понятно, начать</string>
+    <string name="onboarding_skip">Пропустить</string>
+
+    <!-- Scan screen -->
+    <string name="scan_title">Сканирование</string>
+    <string name="scan_start">Начать сканирование</string>
+    <string name="scan_stop">Остановить</string>
+    <string name="scan_found_devices">Найденные устройства</string>
+    <string name="scan_empty">Устройства не найдены. Убедитесь, что Bluetooth включён на искомом устройстве.</string>
+
+    <!-- Active search -->
+    <string name="search_play_sound">Включить звук</string>
+    <string name="search_last_location">Последнее местоположение</string>
+    <string name="search_build_route">Построить маршрут</string>
+    <string name="proximity_cold">Холодно</string>
+    <string name="proximity_warm">Тепло</string>
+    <string name="proximity_hot">Горячо! Устройство рядом</string>
+
+    <!-- Permissions -->
+    <string name="permission_title">Нужен доступ к Bluetooth и геолокации</string>
+    <string name="permission_body">Чтобы искать устройства и запоминать место последней радиофиксации, PulseFind запросит доступ к Bluetooth-сканированию и геопозиции. Это используется только локально, на вашем телефоне.</string>
+    <string name="permission_grant">Предоставить доступ</string>
+</resources>

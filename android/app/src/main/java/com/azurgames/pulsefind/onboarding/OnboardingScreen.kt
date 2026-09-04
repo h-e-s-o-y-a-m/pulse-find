@@ -1,0 +1,192 @@
+package com.azurgames.pulsefind.onboarding
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryAlert
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.azurgames.pulsefind.R
+import com.azurgames.pulsefind.ui.theme.PulseBlue
+import com.azurgames.pulsefind.ui.theme.PulseGreen
+import com.azurgames.pulsefind.ui.theme.PulseSurfaceVariant
+import com.azurgames.pulsefind.ui.theme.PulseTextSecondary
+import kotlinx.coroutines.launch
+
+private data class OnboardingPage(
+    val icon: ImageVector,
+    val titleRes: Int,
+    val bodyRes: Int,
+)
+
+// Order mirrors the tech spec's "Превентивный онбординг" section: what BLE
+// physically can't do, what a dead/cased device can't do, why the signal
+// meter is a proximity index rather than meters, and where the whole
+// product's range ends. Honest-expectations copy on purpose — see AGENTS.md
+// once written, and the "Стохастическая природа RSSI" / "Аппаратная
+// слепота" sections of the tech spec for why each claim is worded this way.
+private val pages = listOf(
+    OnboardingPage(Icons.Filled.SettingsInputAntenna, R.string.onboarding_title_1, R.string.onboarding_body_1),
+    OnboardingPage(Icons.Filled.BatteryAlert, R.string.onboarding_title_2, R.string.onboarding_body_2),
+    OnboardingPage(Icons.Filled.GraphicEq, R.string.onboarding_title_3, R.string.onboarding_body_3),
+    OnboardingPage(Icons.Filled.WifiTethering, R.string.onboarding_title_4, R.string.onboarding_body_4),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun OnboardingScreen(onFinished: () -> Unit) {
+    val pagerState = rememberPagerState(pageCount = { pages.size })
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onFinished) {
+                Text(stringResource(R.string.onboarding_skip), color = PulseTextSecondary)
+            }
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) { page ->
+            OnboardingPageContent(pages[page])
+        }
+
+        PageIndicator(pagerState = pagerState, pageCount = pages.size)
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        val isLastPage = pagerState.currentPage == pages.lastIndex
+        Button(
+            onClick = {
+                if (isLastPage) {
+                    onFinished()
+                } else {
+                    scope.launch {
+                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PulseGreen),
+        ) {
+            Text(
+                text = stringResource(if (isLastPage) R.string.onboarding_cta_start else R.string.onboarding_cta_next),
+                color = MaterialTheme.colorScheme.onPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingPageContent(page: OnboardingPage) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .background(PulseSurfaceVariant, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = page.icon,
+                contentDescription = null,
+                tint = PulseBlue,
+                modifier = Modifier.size(52.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Text(
+            text = stringResource(page.titleRes),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(page.bodyRes),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = PulseTextSecondary,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PageIndicator(pagerState: PagerState, pageCount: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        repeat(pageCount) { index ->
+            val isSelected = pagerState.currentPage == index
+            val width by animateDpAsState(if (isSelected) 24.dp else 8.dp, label = "dotWidth")
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .height(8.dp)
+                    .width(width)
+                    .background(
+                        color = if (isSelected) PulseGreen else PulseSurfaceVariant,
+                        shape = CircleShape,
+                    ),
+            )
+        }
+    }
+}
