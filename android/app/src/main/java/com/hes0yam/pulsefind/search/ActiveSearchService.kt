@@ -5,9 +5,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.scan.BleScanner
@@ -31,7 +33,15 @@ class ActiveSearchService : Service() {
         scanner = BleScanner(this)
         startedAtElapsedRealtime = SystemClock.elapsedRealtime()
         _sharedScannerFlow.value = scanner
-        startForeground(NOTIFICATION_ID, buildNotification())
+        // Explicit type at the call site (not just in the manifest) is the
+        // form Android 14+ documents as authoritative — it also degrades
+        // cleanly on API 26-28, where the type argument is simply ignored.
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            buildNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+        )
         scanner.startScan()
     }
 

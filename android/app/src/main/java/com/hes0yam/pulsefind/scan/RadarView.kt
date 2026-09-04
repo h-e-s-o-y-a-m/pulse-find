@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hes0yam.pulsefind.signal.ProximityLevel
 import com.hes0yam.pulsefind.ui.theme.PulseAmber
@@ -43,7 +46,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val RADAR_SIZE = 200.dp
+private val RADAR_SIZE_MAX = 200.dp
+private val RADAR_SIZE_MIN = 150.dp
 
 /**
  * The scan screen's radar — a rotating sweep with a bright comet head, a
@@ -113,8 +117,24 @@ fun RadarView(
         blipScales.keys.filterNot { it in currentAddresses }.forEach { blipScales.remove(it) }
     }
 
-    Box(modifier = modifier.size(RADAR_SIZE), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.size(RADAR_SIZE)) {
+    val radarDescription = when {
+        !isScanning -> "Радар, сканирование остановлено"
+        devices.isEmpty() -> "Радар, сканирование, устройства пока не найдены"
+        else -> "Радар, сканирование, найдено устройств: ${devices.size}"
+    }
+
+    BoxWithConstraints(modifier = modifier) {
+        // Shrinks on narrow phones, caps out on tablets/foldables instead
+        // of either overflowing or looking lost in a sea of empty space.
+        val radarSize = maxWidth.coerceIn(RADAR_SIZE_MIN, RADAR_SIZE_MAX)
+
+        Box(
+            modifier = Modifier
+                .size(radarSize)
+                .semantics { contentDescription = radarDescription },
+            contentAlignment = Alignment.Center,
+        ) {
+        Canvas(modifier = Modifier.size(radarSize)) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxRadius = size.minDimension / 2f * 0.86f // leave room for perimeter ticks
 
@@ -239,5 +259,6 @@ fun RadarView(
                 .size(40.dp)
                 .scale(if (isScanning) centerBreath else 1f),
         )
+        }
     }
 }

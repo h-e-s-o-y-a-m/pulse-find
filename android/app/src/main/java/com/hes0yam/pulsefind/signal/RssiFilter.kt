@@ -141,8 +141,18 @@ fun rssiToProximityScore(smoothedRssi: Double, farRssi: Double = -85.0, nearRssi
 
 enum class ProximityLevel { COLD, WARM, HOT }
 
+/**
+ * Score thresholds for the Cold/Warm/Hot bucketing — the single source of
+ * truth for both [proximityLevelFor] and any UI that visually represents
+ * the same bands (e.g. the active-search gauge's colored arcs and tick
+ * marks). Keeping them here means the gauge can never silently drift out of
+ * sync with the level a device is actually bucketed into.
+ */
+const val PROXIMITY_WARM_THRESHOLD = 35
+const val PROXIMITY_HOT_THRESHOLD = 75
+
 fun proximityLevelFor(score: Int): ProximityLevel = when {
-    score >= 75 -> ProximityLevel.HOT
-    score >= 35 -> ProximityLevel.WARM
+    score >= PROXIMITY_HOT_THRESHOLD -> ProximityLevel.HOT
+    score >= PROXIMITY_WARM_THRESHOLD -> ProximityLevel.WARM
     else -> ProximityLevel.COLD
 }

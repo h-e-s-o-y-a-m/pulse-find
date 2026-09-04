@@ -1,6 +1,7 @@
 package com.hes0yam.pulsefind.scan
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,9 +39,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hes0yam.pulsefind.R
@@ -99,93 +104,107 @@ fun ScanScreen(
         }
     }
 
+    // Everything above the primary action button lives inside ONE
+    // LazyColumn — including the header, radar and toggle as regular items
+    // — rather than a fixed Column with the device list as its only
+    // scrollable piece. A fixed Column here would silently clip the radar,
+    // or even the Start/Stop button itself, on any short viewport (a small
+    // device, or Android's split-screen multitasking) since there would be
+    // nothing to scroll to reach them. The Start/Stop button stays outside
+    // and pinned, since it's the one control that must always be reachable.
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(20.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = stringResource(R.string.scan_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Row {
-                IconButton(onClick = onReplayOnboarding) {
-                    Icon(Icons.Filled.HelpOutline, contentDescription = "Показать введение ещё раз", tint = PulseTextSecondary)
-                }
-                IconButton(onClick = onOpenHistory) {
-                    Icon(Icons.Filled.History, contentDescription = "История", tint = PulseTextSecondary)
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Настройки", tint = PulseTextSecondary)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.scan_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Row {
+                        IconButton(onClick = onReplayOnboarding) {
+                            Icon(Icons.Filled.HelpOutline, contentDescription = "Показать введение ещё раз", tint = PulseTextSecondary)
+                        }
+                        IconButton(onClick = onOpenHistory) {
+                            Icon(Icons.Filled.History, contentDescription = "История", tint = PulseTextSecondary)
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Настройки", tint = PulseTextSecondary)
+                        }
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            item {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(modifier = Modifier.height(6.dp))
 
-        RadarView(
-            devices = devices,
-            isScanning = isScanning,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+                    RadarView(devices = devices, isScanning = isScanning)
 
-        Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-        val minutes = elapsedSeconds / 60
-        val seconds = elapsedSeconds % 60
-        Text(
-            text = if (isScanning) {
-                "%s %02d:%02d".format(stringResource(R.string.scan_in_progress), minutes, seconds)
-            } else {
-                stringResource(R.string.scan_idle)
-            },
-            style = MaterialTheme.typography.titleMedium,
-            color = if (isScanning) PulseGreen else PulseTextSecondary,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = stringResource(R.string.scan_found_devices),
-            style = MaterialTheme.typography.titleMedium,
-            color = PulseTextSecondary,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        DeviceFilterToggle(
-            mode = filterMode,
-            onModeChange = { mode -> scope.launch { preferences.setDeviceFilterMode(mode) } },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (devices.isEmpty()) {
-            val emptyText = if (filterMode == DeviceFilterMode.PAIRED_ONLY && allDevices.isNotEmpty()) {
-                "Среди найденных поблизости нет сопряжённых устройств. Переключитесь на «Все», чтобы увидеть остальные."
-            } else {
-                stringResource(R.string.scan_empty)
+                    val minutes = elapsedSeconds / 60
+                    val seconds = elapsedSeconds % 60
+                    Text(
+                        text = if (isScanning) {
+                            "%s %02d:%02d".format(stringResource(R.string.scan_in_progress), minutes, seconds)
+                        } else {
+                            stringResource(R.string.scan_idle)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (isScanning) PulseGreen else PulseTextSecondary,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = PulseTextSecondary,
-                modifier = Modifier.padding(vertical = 24.dp),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = stringResource(R.string.scan_found_devices),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PulseTextSecondary,
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    DeviceFilterToggle(
+                        mode = filterMode,
+                        onModeChange = { mode -> scope.launch { preferences.setDeviceFilterMode(mode) } },
+                    )
+                }
+            }
+
+            if (devices.isEmpty()) {
+                item {
+                    val emptyText = if (filterMode == DeviceFilterMode.PAIRED_ONLY && allDevices.isNotEmpty()) {
+                        "Среди найденных поблизости нет сопряжённых устройств. Переключитесь на «Все», чтобы увидеть остальные."
+                    } else {
+                        stringResource(R.string.scan_empty)
+                    }
+                    Text(
+                        text = emptyText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PulseTextSecondary,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+            } else {
                 items(devices, key = { it.address }) { device ->
                     DeviceRow(device = device, onClick = { onSelectDevice(device) })
                 }
@@ -232,18 +251,23 @@ private fun DeviceRow(device: BleDevice, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(
                 text = device.displayName,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = device.address,
                 style = MaterialTheme.typography.bodyMedium,
                 color = PulseTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
         SignalBars(level = device.proximityLevel, rssi = device.smoothedRssi.toInt())
     }
 }
@@ -285,23 +309,23 @@ private fun SignalBars(level: ProximityLevel, rssi: Int) {
 }
 
 /**
- * Two-segment pill switch between "all nearby BLE devices" and "paired
- * only" — styled to match the rest of the app (dark pill track, PulseGreen
- * fill on the active segment) rather than a stock Material switch, since
- * this reads more like a filter chip than an on/off setting.
+ * A minimal, centered tab pair between "all nearby BLE devices" and
+ * "paired only" — plain labels with a thin animated underline under the
+ * active one, rather than a heavy filled pill, so it reads as a lightweight
+ * view filter and not a prominent on/off control.
  */
 @Composable
 private fun DeviceFilterToggle(mode: DeviceFilterMode, onModeChange: (DeviceFilterMode) -> Unit) {
     Row(
-        modifier = Modifier
-            .background(PulseSurfaceVariant, RoundedCornerShape(20.dp))
-            .padding(3.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
     ) {
         FilterSegment(
             label = "Все",
             selected = mode == DeviceFilterMode.ALL,
             onClick = { onModeChange(DeviceFilterMode.ALL) },
         )
+        Spacer(modifier = Modifier.width(32.dp))
         FilterSegment(
             label = "Сопряжённые",
             selected = mode == DeviceFilterMode.PAIRED_ONLY,
@@ -312,26 +336,34 @@ private fun DeviceFilterToggle(mode: DeviceFilterMode, onModeChange: (DeviceFilt
 
 @Composable
 private fun FilterSegment(label: String, selected: Boolean, onClick: () -> Unit) {
-    val backgroundColor by animateColorAsState(
-        targetValue = if (selected) PulseGreen else PulseSurfaceVariant,
-        label = "filterSegmentBackground",
-    )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else PulseTextSecondary,
+        targetValue = if (selected) PulseGreen else PulseTextSecondary,
         label = "filterSegmentContent",
     )
-    Box(
+    val underlineAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        label = "filterSegmentUnderline",
+    )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .background(backgroundColor, RoundedCornerShape(17.dp))
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 8.dp, vertical = 10.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = contentColor,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .height(2.dp)
+                .width(18.dp)
+                .alpha(underlineAlpha)
+                .background(PulseGreen, RoundedCornerShape(1.dp)),
         )
     }
 }
