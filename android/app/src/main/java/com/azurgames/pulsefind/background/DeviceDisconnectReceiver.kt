@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.azurgames.pulsefind.data.AppDatabase
 import com.azurgames.pulsefind.data.Detection
@@ -15,6 +17,7 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The whole "background contour" from the tech spec in one receiver: no
@@ -49,10 +52,39 @@ class DeviceDisconnectReceiver : BroadcastReceiver() {
         val deviceName = deviceNameOrFallback(context, device)
         val appContext = context.applicationContext
 
+        // getCurrentLocation() is asynchronous and can take several seconds
+        // to get a fix. A manifest-registered BroadcastReceiver is only
+        // guaranteed to keep its host process alive until onReceive()
+        // *returns* — without goAsync(), Android is free to kill the
+        // process the moment this function exits, and on most devices does
+        // so quickly once the screen is off (exactly the scenario this
+        // receiver exists for). Without this, the location callback below
+        // would frequently never fire at all, silently breaking the one
+        // feature the whole background contour promises: recording where a
+        // device was last seen. goAsync() extends that guarantee to ~10s,
+        // long enough for a fix under PRIORITY_HIGH_ACCURACY in practice.
+        val pendingResult = goAsync()
+        val isFinished = AtomicBoolean(false)
+        val timeoutHandler = Handler(Looper.getMainLooper())
+        val timeoutRunnable = Runnable {
+            if (isFinished.compareAndSet(false, true)) pendingResult.finish()
+        }
+        timeoutHandler.postDelayed(timeoutRunnable, LOCATION_FETCH_TIMEOUT_MS)
+
+        fun finishOnce() {
+            if (isFinished.compareAndSet(false, true)) {
+                timeoutHandler.removeCallbacks(timeoutRunnable)
+                pendingResult.finish()
+            }
+        }
+
         LocationServices.getFusedLocationProviderClient(appContext)
             .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { location ->
-                if (location == null) return@addOnSuccessListener
+                if (location == null) {
+                    finishOnce()
+                    return@addOnSuccessListener
+                }
                 CoroutineScope(Dispatchers.IO).launch {
                     AppDatabase.get(appContext).detectionDao().insert(
                         Detection(
@@ -63,13 +95,15 @@ class DeviceDisconnectReceiver : BroadcastReceiver() {
                             timestampMillis = System.currentTimeMillis(),
                         ),
                     )
+                    NotificationHelper.notifyDeviceLost(
+                        appContext,
+                        notificationId = device.address.hashCode(),
+                        deviceName = deviceName,
+                    )
+                    finishOnce()
                 }
-                NotificationHelper.notifyDeviceLost(
-                    appContext,
-                    notificationId = device.address.hashCode(),
-                    deviceName = deviceName,
-                )
             }
+            .addOnFailureListener { finishOnce() }
     }
 
     private fun deviceNameOrFallback(context: Context, device: BluetoothDevice): String {
@@ -83,5 +117,12 @@ class DeviceDisconnectReceiver : BroadcastReceiver() {
         } else {
             device.address
         }
+    }
+
+    private companion object {
+        // goAsync()'s keep-alive is roughly 10s on stock Android before the
+        // system considers the receiver an ANR risk — stay comfortably
+        // under that so we always release it ourselves.
+        const val LOCATION_FETCH_TIMEOUT_MS = 8000L
     }
 }

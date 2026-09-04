@@ -8,8 +8,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,6 +58,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.azurgames.pulsefind.R
 import com.azurgames.pulsefind.data.AppDatabase
 import com.azurgames.pulsefind.scan.BleDevice
+import com.azurgames.pulsefind.signal.PROXIMITY_HOT_THRESHOLD
+import com.azurgames.pulsefind.signal.PROXIMITY_WARM_THRESHOLD
 import com.azurgames.pulsefind.signal.ProximityLevel
 import com.azurgames.pulsefind.ui.theme.PulseAmber
 import com.azurgames.pulsefind.ui.theme.PulseGreenBright
@@ -148,10 +153,15 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         ProximityLevel.COLD -> R.string.proximity_cold
     }
 
+    // Scrollable: the gauge + found badge + sound button + last-location
+    // card add up to more height than a fixed Column can guarantee on a
+    // short viewport (small devices, or split-screen multitasking) — this
+    // used to just clip silently with no way to reach whatever fell below.
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -307,25 +317,29 @@ private fun ProximityGauge(score: Int, rssi: Int) {
         label = "gaugeScore",
     )
 
+    // BoxWithConstraints so the gauge can shrink on narrow phones (down to
+    // a 320dp-wide screen minus padding still fits) instead of overflowing
+    // — 122dp is the design radius on a normal-width phone, used as-is on
+    // anything wide enough to afford it.
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val gaugeStroke = 18.dp
+        val tickClearance = 15.dp // 3dp gap + 12dp longest (major) tick
+        val pivotBottomClearance = 13.dp // room for the pivot dot below the dome
+        val maxRadiusForWidth = maxWidth / 2 - gaugeStroke / 2 - tickClearance
+        val gaugeRadius = maxRadiusForWidth.coerceIn(84.dp, 122.dp)
+        val halfExtent = gaugeRadius + gaugeStroke / 2 + tickClearance
+
     // Sequential layout on purpose: the readout used to be positioned with
     // a hand-picked padding-top offset meant to clear the pivot, and a
     // gauge width/height tweak silently made it start overlapping the
     // needle's pivot dot again. Stacking the canvas and the text in a
     // plain Column means there is no overlap to re-break.
     Column(
-        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // The gauge radius is a fixed design constant rather than derived
-        // from the canvas size — the canvas is then sized around it with
-        // enough clearance on all sides for the ticks that radiate past the
-        // arc, so nothing at 180°/270°/360° gets clipped at the edges.
-        val gaugeRadius = 122.dp
-        val gaugeStroke = 18.dp
-        val tickClearance = 15.dp // 3dp gap + 12dp longest (major) tick
-        val pivotBottomClearance = 13.dp // room for the pivot dot below the dome
-        val halfExtent = gaugeRadius + gaugeStroke / 2 + tickClearance
-
         Canvas(
             modifier = Modifier
                 .width(halfExtent * 2)
@@ -337,13 +351,18 @@ private fun ProximityGauge(score: Int, rssi: Int) {
             val arcTopLeft = Offset(pivot.x - radius, pivot.y - radius)
             val arcSize = Size(radius * 2, radius * 2)
 
-            // Three color bands, weak (red) to strong (green) — a discrete
-            // read matches a real speedometer better than a smooth blend.
-            val bandSweep = 60f
+            // Three color bands, weak (red) to strong (green) — sized to
+            // the exact same PROXIMITY_WARM_THRESHOLD/PROXIMITY_HOT_THRESHOLD
+            // cut points that proximityLevelFor() buckets on, so the gauge
+            // can never show green for a score the rest of the app still
+            // treats as merely "Тепло".
+            val redSweep = 180f * (PROXIMITY_WARM_THRESHOLD / 100f)
+            val amberSweep = 180f * ((PROXIMITY_HOT_THRESHOLD - PROXIMITY_WARM_THRESHOLD) / 100f)
+            val greenSweep = 180f - redSweep - amberSweep
             drawArc(
                 color = PulseRed,
                 startAngle = 180f,
-                sweepAngle = bandSweep,
+                sweepAngle = redSweep,
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
                 topLeft = arcTopLeft,
@@ -351,8 +370,8 @@ private fun ProximityGauge(score: Int, rssi: Int) {
             )
             drawArc(
                 color = PulseAmber,
-                startAngle = 180f + bandSweep,
-                sweepAngle = bandSweep,
+                startAngle = 180f + redSweep,
+                sweepAngle = amberSweep,
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
                 topLeft = arcTopLeft,
@@ -360,8 +379,8 @@ private fun ProximityGauge(score: Int, rssi: Int) {
             )
             drawArc(
                 color = PulseGreenBright,
-                startAngle = 180f + bandSweep * 2,
-                sweepAngle = bandSweep,
+                startAngle = 180f + redSweep + amberSweep,
+                sweepAngle = greenSweep,
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
                 topLeft = arcTopLeft,
@@ -425,6 +444,7 @@ private fun ProximityGauge(score: Int, rssi: Int) {
                 modifier = Modifier.padding(bottom = 4.dp),
             )
         }
+    }
     }
 }
 

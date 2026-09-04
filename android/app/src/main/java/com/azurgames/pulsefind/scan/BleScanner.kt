@@ -7,6 +7,7 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.os.SystemClock
 import com.azurgames.pulsefind.signal.RssiProcessor
 import com.azurgames.pulsefind.signal.proximityLevelFor
 import com.azurgames.pulsefind.signal.rssiToProximityScore
@@ -37,6 +38,16 @@ class BleScanner(context: Context) {
 
     private var isScanning = false
     private var currentFilterAddress: String? = null
+
+    // Android 9+ silently blocks the whole radio for 30s after 5
+    // startScan() calls within a 30s window (see tech spec / AOSP
+    // ScanManager) — with no error callback, so the app would just look
+    // "stuck" rather than fail visibly. restartWithFilter() calls
+    // stopScan()+startScan() on every device the user taps, so on an old
+    // device navigating briskly between six or seven devices in half a
+    // minute could realistically trip it. Track our own recent starts and
+    // simply keep the current filter instead of risking the lockout.
+    private val recentScanStarts = ArrayDeque<Long>()
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -99,6 +110,7 @@ class BleScanner(context: Context) {
     @SuppressLint("MissingPermission") // caller-verified, see class doc
     fun restartWithFilter(targetAddress: String?) {
         if (!isScanning || currentFilterAddress == targetAddress) return
+        if (!canStartScanWithoutThrottle()) return
         stopInternal()
         startInternal(targetAddress)
     }
@@ -107,6 +119,14 @@ class BleScanner(context: Context) {
     fun stopScan() {
         if (!isScanning) return
         stopInternal()
+    }
+
+    private fun canStartScanWithoutThrottle(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        while (recentScanStarts.isNotEmpty() && now - recentScanStarts.first() > SCAN_THROTTLE_WINDOW_MS) {
+            recentScanStarts.removeFirst()
+        }
+        return recentScanStarts.size < SCAN_THROTTLE_MAX_STARTS
     }
 
     @SuppressLint("MissingPermission")
@@ -119,6 +139,7 @@ class BleScanner(context: Context) {
             listOf(ScanFilter.Builder().setDeviceAddress(it).build())
         } ?: emptyList()
         scanner.startScan(filters, settings, callback)
+        recentScanStarts.addLast(SystemClock.elapsedRealtime())
         currentFilterAddress = targetAddress
         isScanning = true
     }
@@ -136,4 +157,12 @@ class BleScanner(context: Context) {
     }
 
     fun isBluetoothEnabled(): Boolean = bluetoothAdapter?.isEnabled == true
+
+    private companion object {
+        // Matches the AOSP ScanManager throttle introduced in Android 9
+        // (API 28): more than 5 startScan() calls inside a rolling 30s
+        // window get silently blocked for the next 30s, with no callback.
+        const val SCAN_THROTTLE_WINDOW_MS = 30_000L
+        const val SCAN_THROTTLE_MAX_STARTS = 5
+    }
 }

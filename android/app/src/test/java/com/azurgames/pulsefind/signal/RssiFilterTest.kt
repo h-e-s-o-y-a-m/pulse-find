@@ -75,6 +75,25 @@ class RssiFilterTest {
     }
 
     @Test
+    fun `proximity level buckets are exact at their threshold boundaries`() {
+        // The gauge's colored arcs are sized directly off these two
+        // constants (see ActiveSearchScreen.ProximityGauge) — an
+        // off-by-one here would make the visual band disagree with the
+        // Cold/Warm/Hot label shown right next to it.
+        assertEquals(ProximityLevel.COLD, proximityLevelFor(PROXIMITY_WARM_THRESHOLD - 1))
+        assertEquals(ProximityLevel.WARM, proximityLevelFor(PROXIMITY_WARM_THRESHOLD))
+        assertEquals(ProximityLevel.WARM, proximityLevelFor(PROXIMITY_HOT_THRESHOLD - 1))
+        assertEquals(ProximityLevel.HOT, proximityLevelFor(PROXIMITY_HOT_THRESHOLD))
+    }
+
+    @Test
+    fun `proximity thresholds are ordered and within score range`() {
+        assertTrue(PROXIMITY_WARM_THRESHOLD in 0..100)
+        assertTrue(PROXIMITY_HOT_THRESHOLD in 0..100)
+        assertTrue(PROXIMITY_WARM_THRESHOLD < PROXIMITY_HOT_THRESHOLD)
+    }
+
+    @Test
     fun `rssi processor rejects outlier but keeps prior smoothed estimate available`() {
         val processor = RssiProcessor()
         repeat(8) { processor.process(-60) }
