@@ -1,5 +1,6 @@
 package com.hes0yam.pulsefind.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -71,6 +72,13 @@ private val pages = listOf(
 fun OnboardingScreen(onFinished: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
+
+    // Step back a page at a time instead of falling through to the outer
+    // back stack (which would exit/minimize) — only the first page lets the
+    // gesture continue past this screen.
+    BackHandler(enabled = pagerState.currentPage > 0) {
+        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+    }
 
     Column(
         modifier = Modifier
