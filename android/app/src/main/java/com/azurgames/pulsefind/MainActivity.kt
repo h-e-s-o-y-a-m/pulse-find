@@ -9,8 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.azurgames.pulsefind.onboarding.OnboardingPrefs
 import com.azurgames.pulsefind.permissions.RequiredPermissions
+import com.azurgames.pulsefind.settings.AppPreferences
 import com.azurgames.pulsefind.ui.theme.PulseFindTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val prefs = OnboardingPrefs(this)
+        val prefs = AppPreferences(this)
         lifecycleScope.launch {
             prefs.isOnboardingDone.collect { onboardingDone.value = it }
         }

@@ -12,13 +12,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.azurgames.pulsefind.history.HistoryScreen
-import com.azurgames.pulsefind.onboarding.OnboardingPrefs
 import com.azurgames.pulsefind.onboarding.OnboardingScreen
 import com.azurgames.pulsefind.permissions.PermissionsScreen
-import com.azurgames.pulsefind.permissions.RequiredPermissions
 import com.azurgames.pulsefind.scan.BleDevice
 import com.azurgames.pulsefind.scan.ScanScreen
 import com.azurgames.pulsefind.search.ActiveSearchScreen
+import com.azurgames.pulsefind.settings.AppPreferences
+import com.azurgames.pulsefind.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 private sealed class Screen {
@@ -27,6 +27,7 @@ private sealed class Screen {
     data object Scan : Screen()
     data class ActiveSearch(val device: BleDevice) : Screen()
     data object History : Screen()
+    data object Settings : Screen()
 }
 
 @Composable
@@ -36,7 +37,7 @@ fun PulseFindApp(
     onRequestPermissions: () -> Unit,
 ) {
     val context = LocalContext.current
-    val onboardingPrefs = remember { OnboardingPrefs(context) }
+    val appPreferences = remember { AppPreferences(context) }
     val scope = rememberCoroutineScope()
 
     var screen: Screen by remember(onboardingDone, permissionsGranted) {
@@ -49,12 +50,22 @@ fun PulseFindApp(
         )
     }
 
+    // Onboarding can also be replayed on demand from the scan screen /
+    // settings — track whether this run is a first-time gate or a manual
+    // replay so "Далее"/"Понятно, начать" knows where to return to.
+    var isOnboardingReplay by remember { mutableStateOf(false) }
+
     Surface(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
         when (val current = screen) {
             is Screen.Onboarding -> OnboardingScreen(
                 onFinished = {
-                    scope.launch { onboardingPrefs.markOnboardingDone() }
-                    screen = if (permissionsGranted) Screen.Scan else Screen.Permissions
+                    scope.launch { appPreferences.markOnboardingDone() }
+                    screen = when {
+                        isOnboardingReplay -> Screen.Scan
+                        permissionsGranted -> Screen.Scan
+                        else -> Screen.Permissions
+                    }
+                    isOnboardingReplay = false
                 },
             )
 
@@ -64,6 +75,11 @@ fun PulseFindApp(
 
             is Screen.Scan -> ScanScreen(
                 onOpenHistory = { screen = Screen.History },
+                onOpenSettings = { screen = Screen.Settings },
+                onReplayOnboarding = {
+                    isOnboardingReplay = true
+                    screen = Screen.Onboarding
+                },
                 onSelectDevice = { device -> screen = Screen.ActiveSearch(device) },
             )
 
@@ -73,6 +89,14 @@ fun PulseFindApp(
             )
 
             is Screen.History -> HistoryScreen(onBack = { screen = Screen.Scan })
+
+            is Screen.Settings -> SettingsScreen(
+                onBack = { screen = Screen.Scan },
+                onReplayOnboarding = {
+                    isOnboardingReplay = true
+                    screen = Screen.Onboarding
+                },
+            )
         }
     }
 }

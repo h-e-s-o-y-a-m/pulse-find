@@ -307,20 +307,33 @@ private fun ProximityGauge(score: Int, rssi: Int) {
         label = "gaugeScore",
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp),
-        contentAlignment = Alignment.TopCenter,
+    // Sequential layout on purpose: the readout used to be positioned with
+    // a hand-picked padding-top offset meant to clear the pivot, and a
+    // gauge width/height tweak silently made it start overlapping the
+    // needle's pivot dot again. Stacking the canvas and the text in a
+    // plain Column means there is no overlap to re-break.
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // The gauge radius is a fixed design constant rather than derived
+        // from the canvas size — the canvas is then sized around it with
+        // enough clearance on all sides for the ticks that radiate past the
+        // arc, so nothing at 180°/270°/360° gets clipped at the edges.
+        val gaugeRadius = 122.dp
+        val gaugeStroke = 18.dp
+        val tickClearance = 15.dp // 3dp gap + 12dp longest (major) tick
+        val pivotBottomClearance = 13.dp // room for the pivot dot below the dome
+        val halfExtent = gaugeRadius + gaugeStroke / 2 + tickClearance
+
         Canvas(
             modifier = Modifier
-                .width(260.dp)
-                .height(150.dp),
+                .width(halfExtent * 2)
+                .height(halfExtent + pivotBottomClearance),
         ) {
-            val stroke = 16.dp.toPx()
-            val radius = (size.width - stroke) / 2f
-            val pivot = Offset(size.width / 2f, size.height - 20.dp.toPx())
+            val stroke = gaugeStroke.toPx()
+            val radius = gaugeRadius.toPx()
+            val pivot = Offset(size.width / 2f, halfExtent.toPx())
             val arcTopLeft = Offset(pivot.x - radius, pivot.y - radius)
             val arcSize = Size(radius * 2, radius * 2)
 
@@ -355,45 +368,65 @@ private fun ProximityGauge(score: Int, rssi: Int) {
                 size = arcSize,
             )
 
+            // Scale divisions, minor every 5% and major every 25% — like a
+            // real speedometer face — radiating just outside the color bands.
+            val tickBaseRadius = radius + stroke / 2f + 3.dp.toPx()
+            val minorTickLength = 6.dp.toPx()
+            val majorTickLength = 12.dp.toPx()
+            for (i in 0..20) {
+                val fraction = i / 20f
+                val isMajor = i % 5 == 0
+                val angleRad = Math.toRadians((180f + 180f * fraction).toDouble())
+                val cosA = cos(angleRad).toFloat()
+                val sinA = sin(angleRad).toFloat()
+                val tickLength = if (isMajor) majorTickLength else minorTickLength
+                val start = Offset(pivot.x + tickBaseRadius * cosA, pivot.y + tickBaseRadius * sinA)
+                val end = Offset(pivot.x + (tickBaseRadius + tickLength) * cosA, pivot.y + (tickBaseRadius + tickLength) * sinA)
+                drawLine(
+                    color = GaugeTickColor.copy(alpha = if (isMajor) 0.6f else 0.3f),
+                    start = start,
+                    end = end,
+                    strokeWidth = if (isMajor) 2.dp.toPx() else 1.dp.toPx(),
+                )
+            }
+
             // Needle: sweeps from due-left (0%, weakest) to due-right (100%, strongest).
             val needleAngleDeg = 180f + 180f * (animatedScore / 100f)
             val needleAngleRad = Math.toRadians(needleAngleDeg.toDouble())
-            val needleLength = radius - stroke - 6.dp.toPx()
+            val needleLength = radius - stroke - 10.dp.toPx()
             val needleEnd = Offset(
                 x = pivot.x + needleLength * cos(needleAngleRad).toFloat(),
                 y = pivot.y + needleLength * sin(needleAngleRad).toFloat(),
             )
             drawLine(
-                color = PulseTextSecondaryColorForNeedle,
+                color = GaugeNeedleColor,
                 start = pivot,
                 end = needleEnd,
                 strokeWidth = 4.dp.toPx(),
                 cap = StrokeCap.Round,
             )
-            drawCircle(color = PulseTextSecondaryColorForNeedle, radius = 7.dp.toPx(), center = pivot)
+            drawCircle(color = GaugeNeedleColor, radius = 7.dp.toPx(), center = pivot)
         }
 
-        Column(
-            modifier = Modifier.padding(top = 134.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "$rssi",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "dBm",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PulseTextSecondary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "$rssi",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "dBm",
+                style = MaterialTheme.typography.bodyMedium,
+                color = PulseTextSecondary,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
         }
     }
 }
 
-private val PulseTextSecondaryColorForNeedle = Color(0xFFE7EEF0)
+private val GaugeNeedleColor = Color(0xFFE7EEF0)
+private val GaugeTickColor = Color(0xFFE7EEF0)
