@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BluetoothSearching
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,7 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,10 +45,12 @@ import com.hes0yam.pulsefind.signal.ProximityLevel
 import com.hes0yam.pulsefind.ui.theme.PulseAmber
 import com.hes0yam.pulsefind.ui.theme.PulseGreen
 import com.hes0yam.pulsefind.ui.theme.PulseGreenBright
+import com.hes0yam.pulsefind.ui.theme.PulseRed
 import com.hes0yam.pulsefind.ui.theme.PulseSurface
 import com.hes0yam.pulsefind.ui.theme.PulseSurfaceVariant
 import com.hes0yam.pulsefind.ui.theme.PulseTextSecondary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
@@ -68,6 +70,20 @@ fun ScanScreen(
     val devices by remember {
         ActiveSearchService.sharedScannerFlow.flatMapLatest { it?.devices ?: MutableStateFlow(emptyList()) }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isScanning) {
+        if (!isScanning) return@LaunchedEffect
+        while (true) {
+            val startedAt = ActiveSearchService.startedAtElapsedRealtime
+            elapsedSeconds = if (startedAt != null) {
+                ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()
+            } else {
+                0
+            }
+            delay(1000)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -90,24 +106,31 @@ fun ScanScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(140.dp)
-                .background(PulseSurfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.BluetoothSearching,
-                contentDescription = null,
-                tint = PulseGreen,
-                modifier = Modifier.size(56.dp),
-            )
-        }
+        RadarView(
+            devices = devices,
+            isScanning = isScanning,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val minutes = elapsedSeconds / 60
+        val seconds = elapsedSeconds % 60
+        Text(
+            text = if (isScanning) {
+                "%s %02d:%02d".format(stringResource(R.string.scan_in_progress), minutes, seconds)
+            } else {
+                stringResource(R.string.scan_idle)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isScanning) PulseGreen else PulseTextSecondary,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = stringResource(R.string.scan_found_devices),
@@ -196,7 +219,7 @@ private fun SignalBars(level: ProximityLevel, rssi: Int) {
     val color = when (level) {
         ProximityLevel.HOT -> PulseGreenBright
         ProximityLevel.WARM -> PulseAmber
-        ProximityLevel.COLD -> PulseTextSecondary
+        ProximityLevel.COLD -> PulseRed
     }
     val activeBars = when (level) {
         ProximityLevel.HOT -> 4
