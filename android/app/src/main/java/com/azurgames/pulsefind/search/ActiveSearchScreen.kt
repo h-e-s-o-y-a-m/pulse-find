@@ -1,6 +1,11 @@
 package com.azurgames.pulsefind.search
 
 import android.bluetooth.BluetoothAdapter
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
@@ -31,10 +37,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -54,10 +62,14 @@ import com.azurgames.pulsefind.ui.theme.PulseRed
 import com.azurgames.pulsefind.ui.theme.PulseSurface
 import com.azurgames.pulsefind.ui.theme.PulseSurfaceVariant
 import com.azurgames.pulsefind.ui.theme.PulseTextSecondary
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
@@ -75,7 +87,35 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         val remote = adapter?.getRemoteDevice(device.address)
         remote?.let(fmpClient::connect)
 
-        onDispose { fmpClient.disconnect() }
+        // Narrow the shared scanner to a hardware ScanFilter for just this
+        // device while the user is homing in on it (per tech spec), then
+        // widen back to "everything nearby" for the scan list on the way out.
+        ActiveSearchService.sharedScanner?.restartWithFilter(device.address)
+
+        onDispose {
+            fmpClient.disconnect()
+            ActiveSearchService.sharedScanner?.restartWithFilter(null)
+        }
+    }
+
+    LaunchedEffect(device.address) {
+        delay(FMP_CHECK_TIMEOUT_MS)
+        fmpClient.timeoutIfStillChecking()
+    }
+
+    // Geiger-counter-style haptic feedback: pulse cadence tightens as the
+    // proximity score climbs, per the tech spec's "адаптивная виброотдача".
+    val latestScore = rememberUpdatedState(proximityScore)
+    val vibrator = remember { context.getSystemService(Vibrator::class.java) }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            val score = latestScore.value
+            val intervalMs = (GEIGER_MAX_INTERVAL_MS - (score / 100f) * (GEIGER_MAX_INTERVAL_MS - GEIGER_MIN_INTERVAL_MS))
+                .toLong()
+                .coerceIn(GEIGER_MIN_INTERVAL_MS, GEIGER_MAX_INTERVAL_MS)
+            vibrator?.vibrate(VibrationEffect.createOneShot(GEIGER_PULSE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+            delay(intervalMs)
+        }
     }
 
     // While this screen is open, ride on the shared active-search scanner
@@ -127,7 +167,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        ProximityGauge(score = proximityScore, color = levelColor, rssi = smoothedRssi)
+        ProximityGauge(score = proximityScore, rssi = smoothedRssi)
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -138,6 +178,25 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
+
+        AnimatedVisibility(visible = proximityScore >= DEVICE_FOUND_THRESHOLD) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = PulseGreenBright, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.search_device_found),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PulseGreenBright,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -222,47 +281,119 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
     }
 }
 
+/** Score at/above which we consider the hunt over — matches the mockup's "Устройство найдено!" state. */
+private const val DEVICE_FOUND_THRESHOLD = 90
+
+// Geiger-counter cadence bounds: far away pulses about once a second,
+// point-blank tightens to a near-continuous buzz.
+private const val GEIGER_MAX_INTERVAL_MS = 1000L
+private const val GEIGER_MIN_INTERVAL_MS = 120L
+private const val GEIGER_PULSE_MS = 25L
+
+/** How long we'll wait for a GATT capability probe before assuming no Find Me Profile. */
+private const val FMP_CHECK_TIMEOUT_MS = 6000L
+
+/**
+ * A speedometer-style gauge: a dome arc split into red/amber/green bands
+ * (weak → strong) with a needle that eases toward the current proximity
+ * score, mirroring the mockup's SoundPulse Pro screen rather than a plain
+ * circular progress ring.
+ */
 @Composable
-private fun ProximityGauge(score: Int, color: Color, rssi: Int) {
+private fun ProximityGauge(score: Int, rssi: Int) {
+    val animatedScore by animateFloatAsState(
+        targetValue = score.toFloat(),
+        animationSpec = tween(durationMillis = 500),
+        label = "gaugeScore",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp),
-        contentAlignment = Alignment.Center,
+            .height(220.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Canvas(modifier = Modifier.size(180.dp)) {
+        Canvas(
+            modifier = Modifier
+                .width(260.dp)
+                .height(150.dp),
+        ) {
             val stroke = 16.dp.toPx()
+            val radius = (size.width - stroke) / 2f
+            val pivot = Offset(size.width / 2f, size.height - 20.dp.toPx())
+            val arcTopLeft = Offset(pivot.x - radius, pivot.y - radius)
+            val arcSize = Size(radius * 2, radius * 2)
+
+            // Three color bands, weak (red) to strong (green) — a discrete
+            // read matches a real speedometer better than a smooth blend.
+            val bandSweep = 60f
             drawArc(
-                color = PulseSurfaceVariant,
-                startAngle = -90f,
-                sweepAngle = 360f,
+                color = PulseRed,
+                startAngle = 180f,
+                sweepAngle = bandSweep,
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
-                size = Size(size.width - stroke, size.height - stroke),
-                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                topLeft = arcTopLeft,
+                size = arcSize,
             )
             drawArc(
-                color = color,
-                startAngle = -90f,
-                sweepAngle = 360f * (score / 100f),
+                color = PulseAmber,
+                startAngle = 180f + bandSweep,
+                sweepAngle = bandSweep,
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
-                size = Size(size.width - stroke, size.height - stroke),
-                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                topLeft = arcTopLeft,
+                size = arcSize,
             )
+            drawArc(
+                color = PulseGreenBright,
+                startAngle = 180f + bandSweep * 2,
+                sweepAngle = bandSweep,
+                useCenter = false,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+                topLeft = arcTopLeft,
+                size = arcSize,
+            )
+
+            // Needle: sweeps from due-left (0%, weakest) to due-right (100%, strongest).
+            val needleAngleDeg = 180f + 180f * (animatedScore / 100f)
+            val needleAngleRad = Math.toRadians(needleAngleDeg.toDouble())
+            val needleLength = radius - stroke - 6.dp.toPx()
+            val needleEnd = Offset(
+                x = pivot.x + needleLength * cos(needleAngleRad).toFloat(),
+                y = pivot.y + needleLength * sin(needleAngleRad).toFloat(),
+            )
+            drawLine(
+                color = PulseTextSecondaryColorForNeedle,
+                start = pivot,
+                end = needleEnd,
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(color = PulseTextSecondaryColorForNeedle, radius = 7.dp.toPx(), center = pivot)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "$rssi",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "dBm",
-                style = MaterialTheme.typography.bodyMedium,
-                color = PulseTextSecondary,
-            )
+
+        Column(
+            modifier = Modifier.padding(top = 134.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "$rssi",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "dBm",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PulseTextSecondary,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
         }
     }
 }
+
+private val PulseTextSecondaryColorForNeedle = Color(0xFFE7EEF0)

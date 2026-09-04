@@ -76,6 +76,21 @@ class FmpGattClient(private val context: Context) {
         alertCharacteristic = null
     }
 
+    /**
+     * Some devices never deliver a connection callback at all — Android's
+     * own GATT connect timeout can run 30s+. Left unchecked, that reproduces
+     * exactly the infinite "Подключение…" the tech spec calls out as a
+     * trust-destroying pattern, just one layer down (in our own capability
+     * probe instead of the play-sound action). The caller should invoke this
+     * after a short deadline so the button always settles one way or the
+     * other instead of spinning forever.
+     */
+    fun timeoutIfStillChecking() {
+        if (_support.value != SoundAlertSupport.CHECKING) return
+        _support.value = SoundAlertSupport.UNSUPPORTED
+        disconnect()
+    }
+
     private companion object {
         // Bluetooth SIG standard 16-bit UUIDs for Find Me Profile / Immediate Alert Service.
         val IMMEDIATE_ALERT_SERVICE: UUID = UUID.fromString("00001802-0000-1000-8000-00805f9b34fb")

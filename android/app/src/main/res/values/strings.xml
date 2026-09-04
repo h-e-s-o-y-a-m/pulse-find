@@ -25,11 +25,14 @@
     <string name="scan_stop">Остановить</string>
     <string name="scan_found_devices">Найденные устройства</string>
     <string name="scan_empty">Устройства не найдены. Убедитесь, что Bluetooth включён на искомом устройстве.</string>
+    <string name="scan_in_progress">Сканирование…</string>
+    <string name="scan_idle">Сканирование остановлено</string>
 
     <!-- Active search -->
     <string name="search_play_sound">Включить звук</string>
     <string name="search_last_location">Последнее местоположение</string>
     <string name="search_build_route">Построить маршрут</string>
+    <string name="search_device_found">Устройство найдено!</string>
     <string name="proximity_cold">Холодно</string>
     <string name="proximity_warm">Тепло</string>
     <string name="proximity_hot">Горячо! Устройство рядом</string>
