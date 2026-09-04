@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -71,7 +70,6 @@ import kotlinx.coroutines.launch
 fun ScanScreen(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
-    onReplayOnboarding: () -> Unit,
     onSelectDevice: (BleDevice) -> Unit,
 ) {
     val context = LocalContext.current
@@ -134,9 +132,6 @@ fun ScanScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Row {
-                        IconButton(onClick = onReplayOnboarding) {
-                            Icon(Icons.Filled.HelpOutline, contentDescription = "Показать введение ещё раз", tint = PulseTextSecondary)
-                        }
                         IconButton(onClick = onOpenHistory) {
                             Icon(Icons.Filled.History, contentDescription = "История", tint = PulseTextSecondary)
                         }
