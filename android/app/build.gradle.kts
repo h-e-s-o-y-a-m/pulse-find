@@ -70,10 +70,10 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // History of last-seen detections (device, RSSI, location, timestamp).
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
-    androidTestImplementation("androidx.room:room-testing:2.6.1")
+    implementation("androidx.room:room-runtime:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
+    androidTestImplementation("androidx.room:room-testing:2.8.4")
 
     // Last-known-location capture on ACL_DISCONNECTED.
     implementation("com.google.android.gms:play-services-location:21.3.0")
