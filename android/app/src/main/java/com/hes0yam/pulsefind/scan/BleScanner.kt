@@ -7,6 +7,8 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.hes0yam.pulsefind.signal.RssiProcessor
 import com.hes0yam.pulsefind.signal.proximityLevelFor
@@ -25,7 +27,7 @@ import kotlinx.coroutines.flow.update
  * ACCESS_FINE_LOCATION (API <31) before calling [startScan] — this class
  * does not request permissions itself.
  */
-class BleScanner(context: Context) {
+class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}) {
 
     private val bluetoothAdapter: BluetoothAdapter? =
         (context.applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
@@ -33,6 +35,8 @@ class BleScanner(context: Context) {
 
     private val _devices = MutableStateFlow<List<BleDevice>>(emptyList())
     val devices: StateFlow<List<BleDevice>> = _devices
+    private val _isScanningFlow = MutableStateFlow(false)
+    val isScanningFlow: StateFlow<Boolean> = _isScanningFlow
 
     private val filtersByAddress = mutableMapOf<String, RssiProcessor>()
 
@@ -48,6 +52,14 @@ class BleScanner(context: Context) {
     // minute could realistically trip it. Track our own recent starts and
     // simply keep the current filter instead of risking the lockout.
     private val recentScanStarts = ArrayDeque<Long>()
+    private val cleanupHandler = Handler(Looper.getMainLooper())
+    private val cleanupRunnable = object : Runnable {
+        override fun run() {
+            if (!isScanning) return
+            removeStaleDevices()
+            cleanupHandler.postDelayed(this, DEVICE_STALE_AFTER_MS / 2)
+        }
+    }
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -60,11 +72,27 @@ class BleScanner(context: Context) {
 
         override fun onScanFailed(errorCode: Int) {
             isScanning = false
+            _isScanningFlow.value = false
+            currentFilterAddress = null
+            cleanupHandler.removeCallbacks(cleanupRunnable)
+            onUnexpectedStop()
         }
     }
 
     @SuppressLint("MissingPermission") // caller-verified, see class doc
     private fun handleResult(result: ScanResult) {
+        try {
+            handleResultWithPermission(result)
+        } catch (_: SecurityException) {
+            isScanning = false
+            _isScanningFlow.value = false
+            cleanupHandler.removeCallbacks(cleanupRunnable)
+            onUnexpectedStop()
+        }
+    }
+
+    @SuppressLint("MissingPermission") // caller-verified, see class doc
+    private fun handleResultWithPermission(result: ScanResult) {
         val device = result.device
         val address = device.address
         val processor = filtersByAddress.getOrPut(address) { RssiProcessor() }
@@ -86,9 +114,10 @@ class BleScanner(context: Context) {
     }
 
     @SuppressLint("MissingPermission") // caller-verified, see class doc
-    fun startScan() {
-        if (isScanning) return
+    fun startScan(): Boolean {
+        if (isScanning) return true
         startInternal(targetAddress = null)
+        return isScanning
     }
 
     /**
@@ -128,27 +157,62 @@ class BleScanner(context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun startInternal(targetAddress: String?) {
-        val scanner = bluetoothAdapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: return
+        val scanner = try {
+            bluetoothAdapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
+        } catch (_: SecurityException) {
+            onUnexpectedStop()
+            return
+        } ?: run {
+            onUnexpectedStop()
+            return
+        }
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
         val filters = targetAddress?.let {
             listOf(ScanFilter.Builder().setDeviceAddress(it).build())
         } ?: emptyList()
-        scanner.startScan(filters, settings, callback)
+        try {
+            scanner.startScan(filters, settings, callback)
+        } catch (_: SecurityException) {
+            onUnexpectedStop()
+            return
+        } catch (_: IllegalStateException) {
+            onUnexpectedStop()
+            return
+        }
         recentScanStarts.addLast(SystemClock.elapsedRealtime())
         currentFilterAddress = targetAddress
         isScanning = true
+        _isScanningFlow.value = true
+        cleanupHandler.removeCallbacks(cleanupRunnable)
+        cleanupHandler.postDelayed(cleanupRunnable, DEVICE_STALE_AFTER_MS / 2)
     }
 
     @SuppressLint("MissingPermission")
     private fun stopInternal() {
-        bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
+        try {
+            bluetoothAdapter?.bluetoothLeScanner?.stopScan(callback)
+        } catch (_: SecurityException) {
+            // Permission may have been revoked while the service was alive.
+        } catch (_: IllegalStateException) {
+            // The platform scanner may already have been torn down.
+        }
         isScanning = false
+        _isScanningFlow.value = false
         currentFilterAddress = null
+        cleanupHandler.removeCallbacks(cleanupRunnable)
+    }
+
+    private fun removeStaleDevices() {
+        val cutoff = System.currentTimeMillis() - DEVICE_STALE_AFTER_MS
+        _devices.update { current -> current.filter { it.lastSeenAtMillis >= cutoff } }
+        val liveAddresses = _devices.value.mapTo(mutableSetOf()) { it.address }
+        filtersByAddress.keys.retainAll(liveAddresses)
     }
 
     fun clear() {
+        cleanupHandler.removeCallbacks(cleanupRunnable)
         filtersByAddress.clear()
         _devices.value = emptyList()
     }
@@ -161,5 +225,6 @@ class BleScanner(context: Context) {
         // window get silently blocked for the next 30s, with no callback.
         const val SCAN_THROTTLE_WINDOW_MS = 30_000L
         const val SCAN_THROTTLE_MAX_STARTS = 5
+        const val DEVICE_STALE_AFTER_MS = 12_000L
     }
 }

@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,10 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +61,7 @@ import com.hes0yam.pulsefind.data.AppDatabase
 import com.hes0yam.pulsefind.permissions.RequiredPermissions
 import com.hes0yam.pulsefind.ui.theme.PulseGreen
 import com.hes0yam.pulsefind.ui.theme.PulseGreenBright
+import com.hes0yam.pulsefind.ui.theme.PulseBackground
 import com.hes0yam.pulsefind.ui.theme.PulseRed
 import com.hes0yam.pulsefind.ui.theme.PulseSurface
 import com.hes0yam.pulsefind.ui.theme.PulseSurfaceVariant
@@ -92,19 +97,18 @@ fun SettingsScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Brush.verticalGradient(listOf(PulseBackground, Color(0xFF101D28))))
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
             }
-            Text(
-                text = "Настройки",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Column {
+                Text("PULSEFIND", style = MaterialTheme.typography.labelLarge, color = PulseGreen, letterSpacing = 1.6.sp)
+                Text("Настройки", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -227,6 +231,7 @@ private fun SectionLabel(text: String) {
         text = text.uppercase(),
         style = MaterialTheme.typography.labelLarge,
         color = PulseTextSecondary,
+        letterSpacing = 1.1.sp,
         modifier = Modifier.padding(bottom = 8.dp, start = 4.dp),
     )
 }
@@ -236,7 +241,8 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PulseSurface, RoundedCornerShape(16.dp))
+            .background(PulseSurface, RoundedCornerShape(18.dp))
+            .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(18.dp))
             .padding(vertical = 4.dp),
         content = { content() },
     )

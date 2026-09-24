@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
         // it into the main request silently drops it on API 30+.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         if (!RequiredPermissions.allGranted(this)) return
+        if (RequiredPermissions.isBackgroundLocationGranted(this)) return
         requestBackgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
     }
 }

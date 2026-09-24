@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.hes0yam.pulsefind.data.AppDatabase
 import com.hes0yam.pulsefind.data.Detection
+import com.hes0yam.pulsefind.permissions.RequiredPermissions
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,9 @@ class DeviceDisconnectReceiver : BroadcastReceiver() {
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         } ?: return
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) return
         if (device.bondState != BluetoothDevice.BOND_BONDED) return // only track paired accessories
 
         val hasLocationPermission = ContextCompat.checkSelfPermission(
@@ -48,8 +52,10 @@ class DeviceDisconnectReceiver : BroadcastReceiver() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!hasLocationPermission) return
+        if (!RequiredPermissions.isBackgroundLocationGranted(context)) return
 
         val deviceName = deviceNameOrFallback(context, device)
+        val deviceAddress = device.address
         val appContext = context.applicationContext
 
         // getCurrentLocation() is asynchronous and can take several seconds
@@ -78,32 +84,44 @@ class DeviceDisconnectReceiver : BroadcastReceiver() {
             }
         }
 
-        LocationServices.getFusedLocationProviderClient(appContext)
-            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-            .addOnSuccessListener { location ->
-                if (location == null) {
-                    finishOnce()
-                    return@addOnSuccessListener
+        try {
+            LocationServices.getFusedLocationProviderClient(appContext)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { location ->
+                    if (isFinished.get()) return@addOnSuccessListener
+                    if (location == null) {
+                        finishOnce()
+                        return@addOnSuccessListener
+                    }
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            AppDatabase.get(appContext).detectionDao().insertAndPrune(
+                                Detection(
+                                    deviceAddress = deviceAddress,
+                                    deviceName = deviceName,
+                                    latitude = location.latitude,
+                                    longitude = location.longitude,
+                                    timestampMillis = System.currentTimeMillis(),
+                                ),
+                            )
+                            NotificationHelper.notifyDeviceLost(
+                                appContext,
+                                notificationId = deviceAddress.hashCode(),
+                                deviceName = deviceName,
+                            )
+                        } catch (_: Exception) {
+                            // A failed local write must not leave goAsync() open.
+                        } finally {
+                            finishOnce()
+                        }
+                    }
                 }
-                CoroutineScope(Dispatchers.IO).launch {
-                    AppDatabase.get(appContext).detectionDao().insert(
-                        Detection(
-                            deviceAddress = device.address,
-                            deviceName = deviceName,
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            timestampMillis = System.currentTimeMillis(),
-                        ),
-                    )
-                    NotificationHelper.notifyDeviceLost(
-                        appContext,
-                        notificationId = device.address.hashCode(),
-                        deviceName = deviceName,
-                    )
-                    finishOnce()
-                }
-            }
-            .addOnFailureListener { finishOnce() }
+                .addOnFailureListener { finishOnce() }
+        } catch (_: SecurityException) {
+            finishOnce()
+        } catch (_: IllegalStateException) {
+            finishOnce()
+        }
     }
 
     private fun deviceNameOrFallback(context: Context, device: BluetoothDevice): String {

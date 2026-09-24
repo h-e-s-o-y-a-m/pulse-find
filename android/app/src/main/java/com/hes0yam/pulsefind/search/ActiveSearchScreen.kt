@@ -15,6 +15,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +66,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.data.AppDatabase
@@ -74,6 +78,8 @@ import com.hes0yam.pulsefind.signal.PROXIMITY_WARM_THRESHOLD
 import com.hes0yam.pulsefind.signal.ProximityLevel
 import com.hes0yam.pulsefind.signal.proximityLevelFor
 import com.hes0yam.pulsefind.ui.theme.PulseAmber
+import com.hes0yam.pulsefind.ui.theme.PulseBackground
+import com.hes0yam.pulsefind.ui.theme.PulseGreen
 import com.hes0yam.pulsefind.ui.theme.PulseGreenBright
 import com.hes0yam.pulsefind.ui.theme.PulseRed
 import com.hes0yam.pulsefind.ui.theme.PulseSurface
@@ -106,7 +112,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         // Narrow the shared scanner to a hardware ScanFilter for just this
         // device while the user is homing in on it (per tech spec), then
         // widen back to "everything nearby" for the scan list on the way out.
-        ActiveSearchService.sharedScanner?.restartWithFilter(device.address)
+        ActiveSearchService.sharedScanner?.restartWithFilter(device.address.takeIf { device.isBonded })
 
         onDispose {
             fmpClient.disconnect()
@@ -171,7 +177,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Brush.verticalGradient(listOf(PulseBackground, Color(0xFF101D28))))
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
     ) {
@@ -179,43 +185,54 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
             }
-            Text(
-                text = device.displayName,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text("АКТИВНЫЙ ПОИСК", style = MaterialTheme.typography.labelSmall, color = PulseGreen, letterSpacing = 1.5.sp)
+                Text(
+                    text = device.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        ProximityGauge(score = proximityScore, rssi = smoothedRssi)
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = stringResource(levelLabelRes),
-            style = MaterialTheme.typography.titleMedium,
-            color = levelColor,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
-
-        AnimatedVisibility(visible = proximityScore >= DEVICE_FOUND_THRESHOLD) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = PulseGreenBright, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.search_device_found),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PulseGreenBright,
-                    fontWeight = FontWeight.SemiBold,
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(26.dp))
+                .background(Brush.verticalGradient(listOf(PulseSurfaceVariant, PulseSurface)), RoundedCornerShape(26.dp))
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ProximityGauge(score = proximityScore, rssi = smoothedRssi)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(levelLabelRes),
+                style = MaterialTheme.typography.titleMedium,
+                color = levelColor,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+            AnimatedVisibility(visible = proximityScore >= DEVICE_FOUND_THRESHOLD) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = PulseGreenBright, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.search_device_found),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PulseGreenBright,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
 
@@ -225,8 +242,13 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .size(88.dp)
-                .background(if (canPlaySound) levelColor else PulseSurfaceVariant, CircleShape)
+                .size(96.dp)
+                .background(
+                    if (canPlaySound) Brush.radialGradient(listOf(levelColor.copy(alpha = 0.85f), levelColor.copy(alpha = 0.35f)))
+                    else Brush.radialGradient(listOf(PulseSurfaceVariant, PulseSurface)),
+                    CircleShape,
+                )
+                .border(BorderStroke(1.dp, if (canPlaySound) levelColor.copy(alpha = 0.7f) else PulseSurfaceVariant), CircleShape)
                 .alpha(if (soundSupport == SoundAlertSupport.CHECKING) 0.6f else 1f),
             contentAlignment = Alignment.Center,
         ) {
@@ -261,6 +283,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PulseSurface, RoundedCornerShape(16.dp))
+                    .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(16.dp))
                     .padding(16.dp),
             ) {
                 Text(

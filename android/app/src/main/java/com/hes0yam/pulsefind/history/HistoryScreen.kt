@@ -1,7 +1,10 @@
 package com.hes0yam.pulsefind.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,11 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,12 +29,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hes0yam.pulsefind.data.AppDatabase
 import com.hes0yam.pulsefind.data.Detection
 import com.hes0yam.pulsefind.ui.theme.PulseSurface
+import com.hes0yam.pulsefind.ui.theme.PulseBackground
+import com.hes0yam.pulsefind.ui.theme.PulseGreen
+import com.hes0yam.pulsefind.ui.theme.PulseSurfaceVariant
 import com.hes0yam.pulsefind.ui.theme.PulseTextSecondary
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,28 +56,41 @@ fun HistoryScreen(onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(20.dp),
+            .background(Brush.verticalGradient(listOf(PulseBackground, Color(0xFF101D28))))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
             }
-            Text(
-                text = "История",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Column {
+                Text("ВАШИ НАХОДКИ", style = MaterialTheme.typography.labelLarge, color = PulseGreen, letterSpacing = 1.6.sp)
+                Text("История", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         if (detections.isEmpty()) {
-            Text(
-                text = "Пока нет ни одной сохранённой точки. Она появится, когда сопряжённое устройство разорвёт связь.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = PulseTextSecondary,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PulseSurface, RoundedCornerShape(22.dp))
+                    .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(22.dp))
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = PulseGreen, modifier = Modifier.size(34.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Здесь появятся ваши находки", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Последняя точка сохранится, когда сопряжённое устройство потеряет связь.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PulseTextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(detections, key = { it.id }) { detection ->
@@ -81,26 +107,35 @@ private fun DetectionRow(detection: Detection) {
         modifier = Modifier
             .fillMaxWidth()
             .background(PulseSurface, RoundedCornerShape(14.dp))
-            .padding(14.dp),
+            .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(14.dp))
+            .padding(16.dp),
     ) {
-        Text(
-            text = detection.deviceName,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
         val formatted = remember(detection.timestampMillis) {
             SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("ru")).format(Date(detection.timestampMillis))
         }
-        Text(
-            text = "$formatted",
-            style = MaterialTheme.typography.bodyMedium,
-            color = PulseTextSecondary,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(PulseSurfaceVariant, RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = PulseGreen, modifier = Modifier.size(21.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(detection.deviceName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(formatted, style = MaterialTheme.typography.bodySmall, color = PulseTextSecondary)
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text("КООРДИНАТЫ", style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary, letterSpacing = 1.sp)
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "%.5f, %.5f".format(detection.latitude, detection.longitude),
             style = MaterialTheme.typography.bodyMedium,
-            color = PulseTextSecondary,
+            color = MaterialTheme.colorScheme.onBackground,
         )
     }
 }

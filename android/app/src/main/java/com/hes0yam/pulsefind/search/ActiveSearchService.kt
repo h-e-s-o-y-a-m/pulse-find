@@ -30,7 +30,7 @@ class ActiveSearchService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        scanner = BleScanner(this)
+        scanner = BleScanner(this, onUnexpectedStop = { stopSelf() })
         startedAtElapsedRealtime = SystemClock.elapsedRealtime()
         _sharedScannerFlow.value = scanner
         // Explicit type at the call site (not just in the manifest) is the
@@ -42,7 +42,7 @@ class ActiveSearchService : Service() {
             buildNotification(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
         )
-        scanner.startScan()
+        if (!scanner.startScan()) stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY

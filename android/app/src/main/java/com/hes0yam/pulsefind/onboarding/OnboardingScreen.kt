@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,12 +39,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.ui.theme.PulseBlue
+import com.hes0yam.pulsefind.ui.theme.PulseBackground
 import com.hes0yam.pulsefind.ui.theme.PulseGreen
 import com.hes0yam.pulsefind.ui.theme.PulseSurfaceVariant
 import com.hes0yam.pulsefind.ui.theme.PulseTextSecondary
@@ -84,7 +90,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Brush.verticalGradient(listOf(PulseBackground, Color(0xFF101D28))))
             .padding(horizontal = 24.dp, vertical = 32.dp),
     ) {
         Row(
@@ -104,6 +110,17 @@ fun OnboardingScreen(onFinished: () -> Unit) {
         ) { page ->
             OnboardingPageContent(pages[page])
         }
+
+        Text(
+            text = "ШАГ ${pagerState.currentPage + 1} ИЗ ${pages.size}",
+            style = MaterialTheme.typography.labelSmall,
+            color = PulseGreen,
+            letterSpacing = 1.4.sp,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         PageIndicator(pagerState = pagerState, pageCount = pages.size)
 
@@ -145,7 +162,8 @@ private fun OnboardingPageContent(page: OnboardingPage) {
         Box(
             modifier = Modifier
                 .size(112.dp)
-                .background(PulseSurfaceVariant, CircleShape),
+                .background(Brush.radialGradient(listOf(PulseSurfaceVariant, PulseBackground)), RoundedCornerShape(34.dp))
+                .border(BorderStroke(1.dp, PulseBlue.copy(alpha = 0.18f)), RoundedCornerShape(34.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
