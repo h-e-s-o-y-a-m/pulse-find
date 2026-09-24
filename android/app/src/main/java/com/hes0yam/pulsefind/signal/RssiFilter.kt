@@ -1,7 +1,6 @@
 package com.hes0yam.pulsefind.signal
 
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Rejects multipath-fading outliers from a raw RSSI stream before it ever
@@ -9,8 +8,8 @@ import kotlin.math.sqrt
  * can swing a reading by ~10 dB at a fixed 1 m distance, so a single wild
  * sample must not move the estimate — it should be dropped instead.
  *
- * Holds the last [windowSize] accepted samples and rejects a new one if it
- * falls outside mean ± [sigmaThreshold] standard deviations of that window.
+ * Holds accepted samples and uses the median absolute deviation (MAD), which
+ * remains stable when the window contains occasional large fades.
  */
 class OutlierRejectingWindow(
     private val windowSize: Int = 10,
@@ -18,7 +17,8 @@ class OutlierRejectingWindow(
     private val maxConsecutiveRejections: Int = 3,
 ) {
     private val buffer = ArrayDeque<Double>(windowSize)
-    private var consecutiveRejections = 0
+    private var shiftCandidate: Double? = null
+    private var shiftCandidateCount = 0
 
     /** Returns the sample if accepted, or null if rejected as an outlier. */
     fun accept(sample: Double): Double? {
@@ -28,27 +28,29 @@ class OutlierRejectingWindow(
             return sample
         }
 
-        val mean = buffer.average()
-        val variance = buffer.sumOf { (it - mean) * (it - mean) } / buffer.size
-        val stdDev = sqrt(variance)
-
-        // A near-flat window (stdDev ~ 0) is exactly when a real multipath
-        // spike is most obvious and most important to catch — a stationary
-        // device's signal barely moves, so don't let the raw stdDev shrink
-        // the rejection band to nothing. Floor it instead of bypassing the
-        // check entirely.
-        val effectiveStdDev = maxOf(stdDev, 0.5)
-        if (abs(sample - mean) <= sigmaThreshold * effectiveStdDev) {
+        val median = median(buffer)
+        val deviations = buffer.map { abs(it - median) }
+        val mad = median(deviations)
+        // 1.4826 converts MAD to a normal-distribution-equivalent sigma.
+        // Keep a practical floor so a flat RSSI stream still tolerates small
+        // radio quantization changes while rejecting large fades.
+        val robustSpread = maxOf(1.4826 * mad, 1.5)
+        if (abs(sample - median) <= sigmaThreshold * robustSpread) {
             push(sample)
             return sample
         }
 
-        // The device may have genuinely walked out of range rather than hit
-        // a transient fade — a fixed rejection band alone would lock onto a
-        // stale baseline forever. If the "outlier" keeps recurring, treat it
-        // as a real shift and let it in.
-        consecutiveRejections++
-        if (consecutiveRejections > maxConsecutiveRejections) {
+        // A real movement creates a new cluster. Admit it once several
+        // consecutive outliers agree, instead of waiting for an arbitrary
+        // number of identical outliers or locking to the old baseline.
+        if (shiftCandidate != null && abs(sample - shiftCandidate!!) <= maxOf(3.0, robustSpread)) {
+            shiftCandidate = (shiftCandidate!! * shiftCandidateCount + sample) / (shiftCandidateCount + 1)
+            shiftCandidateCount++
+        } else {
+            shiftCandidate = sample
+            shiftCandidateCount = 1
+        }
+        if (shiftCandidateCount >= maxConsecutiveRejections) {
             push(sample)
             return sample
         }
@@ -56,9 +58,16 @@ class OutlierRejectingWindow(
     }
 
     private fun push(sample: Double) {
-        consecutiveRejections = 0
+        shiftCandidate = null
+        shiftCandidateCount = 0
         if (buffer.size == windowSize) buffer.removeFirst()
         buffer.addLast(sample)
+    }
+
+    private fun median(values: Iterable<Double>): Double {
+        val sorted = values.sorted()
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 0) (sorted[middle - 1] + sorted[middle]) / 2.0 else sorted[middle]
     }
 }
 
@@ -80,14 +89,14 @@ class KalmanRssiFilter(
     private var estimate: Double = initialEstimate ?: Double.NaN
     private var errorCovariance: Double = 1.0
 
-    fun update(measurement: Double): Double {
+    fun update(measurement: Double, elapsedSeconds: Double = 1.0): Double {
         if (estimate.isNaN()) {
             estimate = measurement
             return estimate
         }
 
         // Predict.
-        val predictedCovariance = errorCovariance + processNoise
+        val predictedCovariance = errorCovariance + processNoise * elapsedSeconds.coerceIn(0.05, 10.0)
 
         // Correct.
         val kalmanGain = predictedCovariance / (predictedCovariance + measurementNoise)
@@ -113,11 +122,17 @@ class RssiProcessor(
 ) {
     private val outlierWindow = OutlierRejectingWindow(windowSize, sigmaThreshold)
     private val kalman = KalmanRssiFilter(processNoise, measurementNoise)
+    private var lastAcceptedAtMillis: Long? = null
 
     /** Feeds one raw RSSI reading in; returns the smoothed estimate, or null if this sample was rejected as noise (the previous estimate still stands). */
-    fun process(rawRssi: Int): Double? {
+    fun process(rawRssi: Int, elapsedRealtimeMillis: Long? = null): Double? {
         val accepted = outlierWindow.accept(rawRssi.toDouble()) ?: return null
-        return kalman.update(accepted)
+        val previous = lastAcceptedAtMillis
+        val elapsedSeconds = if (previous != null && elapsedRealtimeMillis != null) {
+            (elapsedRealtimeMillis - previous).coerceAtLeast(0L) / 1000.0
+        } else 1.0
+        if (elapsedRealtimeMillis != null) lastAcceptedAtMillis = elapsedRealtimeMillis
+        return kalman.update(accepted, elapsedSeconds)
     }
 
     fun currentEstimate(): Double? = kalman.currentEstimate()

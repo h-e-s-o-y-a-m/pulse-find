@@ -96,7 +96,23 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
         val device = result.device
         val address = device.address
         val processor = filtersByAddress.getOrPut(address) { RssiProcessor() }
-        val smoothed = processor.process(result.rssi) ?: processor.currentEstimate() ?: return
+        val now = System.currentTimeMillis()
+        val processed = processor.process(result.rssi, SystemClock.elapsedRealtime())
+        val smoothed = processed ?: processor.currentEstimate()
+        if (smoothed == null) return
+        if (processed == null) {
+            // A noisy RSSI sample still proves that the device is advertising.
+            // Refresh visibility without feeding the rejected value into the UI estimate.
+            _devices.update { current ->
+                current.map { existing ->
+                    if (existing.address == address) existing.copy(
+                        rawRssi = result.rssi,
+                        lastSeenAtMillis = now,
+                    ) else existing
+                }
+            }
+            return
+        }
         val score = rssiToProximityScore(smoothed)
 
         val entry = BleDevice(
@@ -107,7 +123,7 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
             proximityScore = score,
             proximityLevel = proximityLevelFor(score),
             isBonded = device.bondState == android.bluetooth.BluetoothDevice.BOND_BONDED,
-            lastSeenAtMillis = System.currentTimeMillis(),
+            lastSeenAtMillis = now,
         )
 
         _devices.update { current -> current.upsertSorted(entry) }

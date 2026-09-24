@@ -103,6 +103,8 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
     var proximityScore by remember { mutableIntStateOf(device.proximityScore) }
     var proximityLevel by remember { mutableStateOf(device.proximityLevel) }
     var smoothedRssi by remember { mutableIntStateOf(device.smoothedRssi.toInt()) }
+    var isDeviceFound by remember(device.address) { mutableStateOf(false) }
+    var isTargetVisible by remember(device.address) { mutableStateOf(true) }
 
     DisposableEffect(device.address) {
         val adapter = BluetoothAdapter.getDefaultAdapter()
@@ -147,10 +149,23 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         .collectAsStateWithLifecycle()
 
     LaunchedEffect(liveDevices) {
-        liveDevices.firstOrNull { it.address == device.address }?.let {
-            proximityScore = it.proximityScore
-            proximityLevel = it.proximityLevel
-            smoothedRssi = it.smoothedRssi.toInt()
+        val liveDevice = liveDevices.firstOrNull { it.address == device.address }
+        if (liveDevice == null) {
+            isTargetVisible = false
+            isDeviceFound = false
+        } else {
+            isTargetVisible = true
+            if (liveDevice.proximityScore < DEVICE_FOUND_RESET_THRESHOLD) isDeviceFound = false
+            proximityScore = liveDevice.proximityScore
+            proximityLevel = liveDevice.proximityLevel
+            smoothedRssi = liveDevice.smoothedRssi.toInt()
+        }
+    }
+
+    LaunchedEffect(proximityScore, isTargetVisible) {
+        if (isTargetVisible && proximityScore >= DEVICE_FOUND_THRESHOLD) {
+            delay(DEVICE_FOUND_CONFIRMATION_MS)
+            if (isTargetVisible && proximityScore >= DEVICE_FOUND_RESET_THRESHOLD) isDeviceFound = true
         }
     }
 
@@ -216,7 +231,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
             )
-            AnimatedVisibility(visible = proximityScore >= DEVICE_FOUND_THRESHOLD) {
+            AnimatedVisibility(visible = isDeviceFound) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -327,6 +342,8 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
 
 /** Score at/above which we consider the hunt over — matches the mockup's "Устройство найдено!" state. */
 private const val DEVICE_FOUND_THRESHOLD = 90
+private const val DEVICE_FOUND_RESET_THRESHOLD = 84
+private const val DEVICE_FOUND_CONFIRMATION_MS = 1500L
 
 // Geiger-counter cadence bounds: far away pulses about once a second,
 // point-blank tightens to a near-continuous buzz.
