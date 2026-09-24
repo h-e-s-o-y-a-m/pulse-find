@@ -12,6 +12,8 @@ data class BleDevice(
     val proximityLevel: ProximityLevel,
     val isBonded: Boolean,
     val lastSeenAtMillis: Long,
+    /** Conservative advertisement signature; null when the payload cannot identify this device reliably. */
+    val advertisementFingerprint: String? = null,
 ) {
     val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: "Неизвестное устройство"
 }

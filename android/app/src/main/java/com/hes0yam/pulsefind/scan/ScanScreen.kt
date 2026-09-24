@@ -100,7 +100,11 @@ fun ScanScreen(
     val allDevices by remember {
         ActiveSearchService.sharedScannerFlow.flatMapLatest { it?.devices ?: MutableStateFlow(emptyList()) }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val devices = if (filterMode == DeviceFilterMode.PAIRED_ONLY) allDevices.filter { it.isBonded } else allDevices
+    val focusedAddress by remember {
+        ActiveSearchService.sharedScannerFlow.flatMapLatest { it?.focusedAddress ?: flowOf(null) }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val visibleDevices = if (filterMode == DeviceFilterMode.PAIRED_ONLY) allDevices.filter { it.isBonded } else allDevices
+    val devices = visibleDevices.sortedByDescending { it.address == focusedAddress }
 
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(isScanning) {
@@ -272,7 +276,7 @@ fun ScanScreen(
                 }
             } else {
                 items(devices, key = { it.address }) { device ->
-                    DeviceRow(device = device, onClick = { onSelectDevice(device) })
+                    DeviceRow(device = device, isFocused = device.address == focusedAddress, onClick = { onSelectDevice(device) })
                 }
             }
         }
@@ -311,7 +315,7 @@ fun ScanScreen(
 }
 
 @Composable
-private fun DeviceRow(device: BleDevice, onClick: () -> Unit) {
+private fun DeviceRow(device: BleDevice, isFocused: Boolean, onClick: () -> Unit) {
     val signalColor = when (device.proximityLevel) {
         ProximityLevel.HOT -> PulseGreenBright
         ProximityLevel.WARM -> PulseAmber
@@ -322,7 +326,7 @@ private fun DeviceRow(device: BleDevice, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .background(PulseSurface, RoundedCornerShape(18.dp))
-            .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(18.dp))
+            .border(BorderStroke(1.dp, if (isFocused) PulseGreen.copy(alpha = 0.8f) else PulseSurfaceVariant), RoundedCornerShape(18.dp))
             .padding(13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -343,6 +347,9 @@ private fun DeviceRow(device: BleDevice, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (isFocused) {
+                Text("В ФОКУСЕ", style = MaterialTheme.typography.labelSmall, color = PulseGreen)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = device.address,

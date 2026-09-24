@@ -6,6 +6,7 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.bluetooth.le.ScanRecord
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -37,11 +38,14 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
     val devices: StateFlow<List<BleDevice>> = _devices
     private val _isScanningFlow = MutableStateFlow(false)
     val isScanningFlow: StateFlow<Boolean> = _isScanningFlow
+    private val _focusedAddress = MutableStateFlow<String?>(null)
+    val focusedAddress: StateFlow<String?> = _focusedAddress
 
     private val filtersByAddress = mutableMapOf<String, RssiProcessor>()
 
     private var isScanning = false
     private var currentFilterAddress: String? = null
+    private var focusedFingerprint: String? = null
 
     // Android 9+ silently blocks the whole radio for 30s after 5
     // startScan() calls within a 30s window (see tech spec / AOSP
@@ -97,6 +101,13 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
         val address = device.address
         val processor = filtersByAddress.getOrPut(address) { RssiProcessor() }
         val now = System.currentTimeMillis()
+        val fingerprint = result.scanRecord?.let(::advertisementFingerprint)
+        if (address != _focusedAddress.value && fingerprint != null && fingerprint == focusedFingerprint) {
+            val otherMatches = _devices.value.count {
+                it.address != _focusedAddress.value && it.advertisementFingerprint == fingerprint && now - it.lastSeenAtMillis <= DEVICE_STALE_AFTER_MS
+            }
+            if (otherMatches == 0) _focusedAddress.value = address
+        }
         val processed = processor.process(result.rssi, SystemClock.elapsedRealtime())
         val smoothed = processed ?: processor.currentEstimate()
         if (smoothed == null) return
@@ -124,6 +135,7 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
             proximityLevel = proximityLevelFor(score),
             isBonded = device.bondState == android.bluetooth.BluetoothDevice.BOND_BONDED,
             lastSeenAtMillis = now,
+            advertisementFingerprint = fingerprint,
         )
 
         _devices.update { current -> current.upsertSorted(entry) }
@@ -161,6 +173,12 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
     fun stopScan() {
         if (!isScanning) return
         stopInternal()
+    }
+
+    /** Keeps the selected device at the top and records a cautious RPA fallback signature. */
+    fun focusOn(device: BleDevice) {
+        _focusedAddress.value = device.address
+        focusedFingerprint = device.advertisementFingerprint
     }
 
     private fun canStartScanWithoutThrottle(): Boolean {
@@ -226,6 +244,25 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
         val liveAddresses = _devices.value.mapTo(mutableSetOf()) { it.address }
         filtersByAddress.keys.retainAll(liveAddresses)
     }
+
+    private fun advertisementFingerprint(record: ScanRecord): String? {
+        val name = record.deviceName?.trim()?.lowercase().orEmpty()
+        val services = record.serviceUuids.orEmpty().map { it.uuid.toString() }.sorted()
+        val manufacturerData = (0 until record.manufacturerSpecificData.size()).map { index ->
+            val id = record.manufacturerSpecificData.keyAt(index)
+            "$id:${record.manufacturerSpecificData.valueAt(index).toHex()}"
+        }.sorted()
+        val serviceData = record.serviceData.orEmpty().map { (uuid, bytes) ->
+            "${uuid.uuid}:${bytes.toHex()}"
+        }.sorted()
+        // Match only payloads with a name and device-specific data. Common service UUIDs
+        // alone would risk following a different nearby device of the same model.
+        if (name.isBlank() || (manufacturerData.isEmpty() && serviceData.isEmpty())) return null
+        return listOf(name, services.joinToString(","), manufacturerData.joinToString(","), serviceData.joinToString(","))
+            .joinToString("|")
+    }
+
+    private fun ByteArray.toHex(): String = joinToString(separator = "") { byte -> "%02x".format(byte) }
 
     fun clear() {
         cleanupHandler.removeCallbacks(cleanupRunnable)

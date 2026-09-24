@@ -48,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,6 +87,9 @@ import com.hes0yam.pulsefind.ui.theme.PulseSurface
 import com.hes0yam.pulsefind.ui.theme.PulseSurfaceVariant
 import com.hes0yam.pulsefind.ui.theme.PulseTextSecondary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,6 +98,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
+@OptIn(ExperimentalCoroutinesApi::class)
 fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
     val context = LocalContext.current
 
@@ -104,7 +109,18 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
     var proximityLevel by remember { mutableStateOf(device.proximityLevel) }
     var smoothedRssi by remember { mutableIntStateOf(device.smoothedRssi.toInt()) }
     var isDeviceFound by remember(device.address) { mutableStateOf(false) }
-    var isTargetVisible by remember(device.address) { mutableStateOf(true) }
+    var lastSignalAtMillis by remember(device.address) { mutableLongStateOf(device.lastSeenAtMillis) }
+    var clockNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(device.address) {
+        while (isActive) {
+            clockNowMillis = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+
+    val signalAgeSeconds = ((clockNowMillis - lastSignalAtMillis).coerceAtLeast(0L) / 1000L).toInt()
+    val hasFreshSignal = signalAgeSeconds <= SIGNAL_FRESH_FOR_SECONDS
 
     DisposableEffect(device.address) {
         val adapter = BluetoothAdapter.getDefaultAdapter()
@@ -114,7 +130,10 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         // Narrow the shared scanner to a hardware ScanFilter for just this
         // device while the user is homing in on it (per tech spec), then
         // widen back to "everything nearby" for the scan list on the way out.
-        ActiveSearchService.sharedScanner?.restartWithFilter(device.address.takeIf { device.isBonded })
+        ActiveSearchService.sharedScanner?.let { scanner ->
+            scanner.focusOn(device)
+            scanner.restartWithFilter(device.address.takeIf { device.isBonded })
+        }
 
         onDispose {
             fmpClient.disconnect()
@@ -144,17 +163,20 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
 
     // While this screen is open, ride on the shared active-search scanner
     // (see ActiveSearchService) for live-updating readings of this device.
-    val liveDevices by (ActiveSearchService.sharedScanner?.devices
+    val scanner = ActiveSearchService.sharedScanner
+    val liveDevices by (scanner?.devices
         ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList()))
         .collectAsStateWithLifecycle()
+    val focusedAddress by remember {
+        ActiveSearchService.sharedScannerFlow.flatMapLatest { it?.focusedAddress ?: flowOf(null) }
+    }.collectAsStateWithLifecycle(initialValue = device.address)
 
-    LaunchedEffect(liveDevices) {
-        val liveDevice = liveDevices.firstOrNull { it.address == device.address }
+    LaunchedEffect(liveDevices, focusedAddress) {
+        val liveDevice = liveDevices.firstOrNull { it.address == focusedAddress }
         if (liveDevice == null) {
-            isTargetVisible = false
             isDeviceFound = false
         } else {
-            isTargetVisible = true
+            lastSignalAtMillis = liveDevice.lastSeenAtMillis
             if (liveDevice.proximityScore < DEVICE_FOUND_RESET_THRESHOLD) isDeviceFound = false
             proximityScore = liveDevice.proximityScore
             proximityLevel = liveDevice.proximityLevel
@@ -162,11 +184,15 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(proximityScore, isTargetVisible) {
-        if (isTargetVisible && proximityScore >= DEVICE_FOUND_THRESHOLD) {
+    LaunchedEffect(proximityScore >= DEVICE_FOUND_THRESHOLD, hasFreshSignal) {
+        if (hasFreshSignal && proximityScore >= DEVICE_FOUND_THRESHOLD) {
             delay(DEVICE_FOUND_CONFIRMATION_MS)
-            if (isTargetVisible && proximityScore >= DEVICE_FOUND_RESET_THRESHOLD) isDeviceFound = true
+            if (hasFreshSignal && proximityScore >= DEVICE_FOUND_RESET_THRESHOLD) isDeviceFound = true
         }
+    }
+
+    LaunchedEffect(hasFreshSignal) {
+        if (!hasFreshSignal) isDeviceFound = false
     }
 
     val db = remember { AppDatabase.get(context) }
@@ -228,6 +254,19 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                 text = stringResource(levelLabelRes),
                 style = MaterialTheme.typography.titleMedium,
                 color = levelColor,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = when {
+                    focusedAddress != device.address -> "Адрес изменился — устройство сопоставлено по BLE-рекламе"
+                    !device.isBonded && !hasFreshSignal -> "Адрес BLE мог измениться; выберите устройство повторно в списке"
+                    !hasFreshSignal -> "Сигнал не обновлялся $signalAgeSeconds сек."
+                    signalAgeSeconds == 0 -> "Сигнал обновляется сейчас"
+                    else -> "Последнее обновление: $signalAgeSeconds сек. назад"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (hasFreshSignal) PulseTextSecondary else PulseAmber,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
             )
@@ -344,6 +383,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
 private const val DEVICE_FOUND_THRESHOLD = 90
 private const val DEVICE_FOUND_RESET_THRESHOLD = 84
 private const val DEVICE_FOUND_CONFIRMATION_MS = 1500L
+private const val SIGNAL_FRESH_FOR_SECONDS = 4
 
 // Geiger-counter cadence bounds: far away pulses about once a second,
 // point-blank tightens to a near-continuous buzz.
