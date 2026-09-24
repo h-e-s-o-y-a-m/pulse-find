@@ -2,6 +2,9 @@ package com.hes0yam.pulsefind.scan
 
 import com.hes0yam.pulsefind.signal.ProximityLevel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BleDeviceTest {
@@ -14,7 +17,7 @@ class BleDeviceTest {
         proximityScore = 0,
         proximityLevel = ProximityLevel.COLD,
         isBonded = bonded,
-        lastSeenAtMillis = 0L,
+        lastSeenAtElapsedRealtimeMillis = 0L,
     )
 
     @Test
@@ -50,5 +53,45 @@ class BleDeviceTest {
 
         assertEquals(listOf("c", "a", "b"), list.map { it.address })
         assertEquals(3, list.size)
+    }
+
+    @Test
+    fun `freshness boundary is exact and monotonic`() {
+        assertEquals(4, signalAgeSeconds(5_000, 1_000))
+        assertEquals(5, signalAgeSeconds(5_001, 1_000))
+        assertTrue(isSignalFresh(5_000, 1_000, 4))
+        assertFalse(isSignalFresh(5_001, 1_000, 4))
+        assertTrue(isSignalFresh(900, 1_000, 0)) // a future timestamp is treated as age zero
+        assertFalse(isSignalFresh(1_001, 1_000, 0))
+        assertEquals(Int.MAX_VALUE, signalAgeSeconds(Long.MAX_VALUE, 0L))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `negative freshness interval is rejected`() {
+        isSignalFresh(1_000, 0, -1)
+    }
+
+    @Test
+    fun `advertisement fingerprint requires a name and identifying payload`() {
+        assertNull(makeAdvertisementFingerprint(null, emptyList(), listOf("1:aa"), emptyList()))
+        assertNull(makeAdvertisementFingerprint("   ", emptyList(), listOf("1:aa"), emptyList()))
+        assertNull(makeAdvertisementFingerprint("tracker", listOf("common-service"), emptyList(), emptyList()))
+        assertEquals(
+            "tracker|common-service|1:aa|",
+            makeAdvertisementFingerprint(" Tracker ", listOf("common-service"), listOf("1:aa"), emptyList()),
+        )
+        assertTrue(
+            makeAdvertisementFingerprint("tracker", emptyList(), listOf("1:aa"), emptyList()) !=
+                makeAdvertisementFingerprint("tracker", emptyList(), listOf("1:bb"), emptyList()),
+        )
+    }
+
+    @Test
+    fun `address rotation follows only a unique exact fingerprint`() {
+        assertTrue(shouldFollowAdvertisement("old", "new", "fp", "fp", 0))
+        assertFalse(shouldFollowAdvertisement("old", "new", "fp", "fp", 1))
+        assertFalse(shouldFollowAdvertisement("old", "new", "other", "fp", 0))
+        assertFalse(shouldFollowAdvertisement("old", "new", null, "fp", 0))
+        assertFalse(shouldFollowAdvertisement("old", "old", "fp", "fp", 0))
     }
 }

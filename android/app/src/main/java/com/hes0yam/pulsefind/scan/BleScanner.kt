@@ -12,6 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.hes0yam.pulsefind.signal.RssiProcessor
+import com.hes0yam.pulsefind.signal.RssiProcessor.Companion.MAX_VALID_RSSI
+import com.hes0yam.pulsefind.signal.RssiProcessor.Companion.MIN_VALID_RSSI
 import com.hes0yam.pulsefind.signal.proximityLevelFor
 import com.hes0yam.pulsefind.signal.rssiToProximityScore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,14 +101,15 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
     private fun handleResultWithPermission(result: ScanResult) {
         val device = result.device
         val address = device.address
+        if (result.rssi !in MIN_VALID_RSSI..MAX_VALID_RSSI) return
         val processor = filtersByAddress.getOrPut(address) { RssiProcessor() }
-        val now = System.currentTimeMillis()
-        val fingerprint = result.scanRecord?.let(::advertisementFingerprint)
-        if (address != _focusedAddress.value && fingerprint != null && fingerprint == focusedFingerprint) {
-            val otherMatches = _devices.value.count {
-                it.address != _focusedAddress.value && it.advertisementFingerprint == fingerprint && now - it.lastSeenAtMillis <= DEVICE_STALE_AFTER_MS
-            }
-            if (otherMatches == 0) _focusedAddress.value = address
+        val now = SystemClock.elapsedRealtime()
+        val fingerprint = result.scanRecord?.let { advertisementFingerprint(it, device.name) }
+        val otherMatches = _devices.value.count {
+            it.address != _focusedAddress.value && it.advertisementFingerprint == fingerprint && now - it.lastSeenAtElapsedRealtimeMillis <= DEVICE_STALE_AFTER_MS
+        }
+        if (shouldFollowAdvertisement(_focusedAddress.value, address, fingerprint, focusedFingerprint, otherMatches)) {
+            _focusedAddress.value = address
         }
         val processed = processor.process(result.rssi, SystemClock.elapsedRealtime())
         val smoothed = processed ?: processor.currentEstimate()
@@ -118,7 +121,7 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
                 current.map { existing ->
                     if (existing.address == address) existing.copy(
                         rawRssi = result.rssi,
-                        lastSeenAtMillis = now,
+                        lastSeenAtElapsedRealtimeMillis = now,
                     ) else existing
                 }
             }
@@ -134,7 +137,7 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
             proximityScore = score,
             proximityLevel = proximityLevelFor(score),
             isBonded = device.bondState == android.bluetooth.BluetoothDevice.BOND_BONDED,
-            lastSeenAtMillis = now,
+            lastSeenAtElapsedRealtimeMillis = now,
             advertisementFingerprint = fingerprint,
         )
 
@@ -239,15 +242,14 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
     }
 
     private fun removeStaleDevices() {
-        val cutoff = System.currentTimeMillis() - DEVICE_STALE_AFTER_MS
-        _devices.update { current -> current.filter { it.lastSeenAtMillis >= cutoff } }
+        val cutoff = SystemClock.elapsedRealtime() - DEVICE_STALE_AFTER_MS
+        _devices.update { current -> current.filter { it.lastSeenAtElapsedRealtimeMillis >= cutoff } }
         val liveAddresses = _devices.value.mapTo(mutableSetOf()) { it.address }
         filtersByAddress.keys.retainAll(liveAddresses)
     }
 
-    private fun advertisementFingerprint(record: ScanRecord): String? {
-        val name = record.deviceName?.trim()?.lowercase().orEmpty()
-        val services = record.serviceUuids.orEmpty().map { it.uuid.toString() }.sorted()
+    private fun advertisementFingerprint(record: ScanRecord, fallbackName: String?): String? {
+        val services = record.serviceUuids.orEmpty().map { it.uuid.toString() }
         val manufacturerData = (0 until record.manufacturerSpecificData.size()).map { index ->
             val id = record.manufacturerSpecificData.keyAt(index)
             "$id:${record.manufacturerSpecificData.valueAt(index).toHex()}"
@@ -257,12 +259,10 @@ class BleScanner(context: Context, private val onUnexpectedStop: () -> Unit = {}
         }.sorted()
         // Match only payloads with a name and device-specific data. Common service UUIDs
         // alone would risk following a different nearby device of the same model.
-        if (name.isBlank() || (manufacturerData.isEmpty() && serviceData.isEmpty())) return null
-        return listOf(name, services.joinToString(","), manufacturerData.joinToString(","), serviceData.joinToString(","))
-            .joinToString("|")
+        return makeAdvertisementFingerprint(record.deviceName ?: fallbackName, services, manufacturerData, serviceData)
     }
 
-    private fun ByteArray.toHex(): String = joinToString(separator = "") { byte -> "%02x".format(byte) }
+    private fun ByteArray.toHex(): String = joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     fun clear() {
         cleanupHandler.removeCallbacks(cleanupRunnable)

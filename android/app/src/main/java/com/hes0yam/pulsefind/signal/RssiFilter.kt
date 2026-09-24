@@ -16,12 +16,19 @@ class OutlierRejectingWindow(
     private val sigmaThreshold: Double = 2.0,
     private val maxConsecutiveRejections: Int = 3,
 ) {
+    init {
+        require(windowSize > 0) { "windowSize must be positive" }
+        require(sigmaThreshold.isFinite() && sigmaThreshold > 0.0) { "sigmaThreshold must be finite and positive" }
+        require(maxConsecutiveRejections > 0) { "maxConsecutiveRejections must be positive" }
+    }
+
     private val buffer = ArrayDeque<Double>(windowSize)
     private var shiftCandidate: Double? = null
     private var shiftCandidateCount = 0
 
     /** Returns the sample if accepted, or null if rejected as an outlier. */
     fun accept(sample: Double): Double? {
+        if (!sample.isFinite()) return null
         if (buffer.size < 3) {
             // Not enough history to judge — accept and start building stats.
             push(sample)
@@ -43,14 +50,16 @@ class OutlierRejectingWindow(
         // A real movement creates a new cluster. Admit it once several
         // consecutive outliers agree, instead of waiting for an arbitrary
         // number of identical outliers or locking to the old baseline.
-        if (shiftCandidate != null && abs(sample - shiftCandidate!!) <= maxOf(3.0, robustSpread)) {
-            shiftCandidate = (shiftCandidate!! * shiftCandidateCount + sample) / (shiftCandidateCount + 1)
+        // Compare with the previous candidate rather than its average: a
+        // steady walk can move the signal by several dB per advertisement.
+        if (shiftCandidate != null && abs(sample - shiftCandidate!!) <= maxOf(6.0, robustSpread * 2.0)) {
+            shiftCandidate = sample
             shiftCandidateCount++
         } else {
             shiftCandidate = sample
             shiftCandidateCount = 1
         }
-        if (shiftCandidateCount >= maxConsecutiveRejections) {
+        if (shiftCandidateCount > maxConsecutiveRejections) {
             push(sample)
             return sample
         }
@@ -86,17 +95,25 @@ class KalmanRssiFilter(
     private val measurementNoise: Double = 4.0,
     initialEstimate: Double? = null,
 ) {
+    init {
+        require(processNoise.isFinite() && processNoise > 0.0) { "processNoise must be finite and positive" }
+        require(measurementNoise.isFinite() && measurementNoise > 0.0) { "measurementNoise must be finite and positive" }
+        require(initialEstimate == null || initialEstimate.isFinite()) { "initialEstimate must be finite" }
+    }
+
     private var estimate: Double = initialEstimate ?: Double.NaN
     private var errorCovariance: Double = 1.0
 
     fun update(measurement: Double, elapsedSeconds: Double = 1.0): Double {
+        require(measurement.isFinite()) { "measurement must be finite" }
         if (estimate.isNaN()) {
             estimate = measurement
             return estimate
         }
 
         // Predict.
-        val predictedCovariance = errorCovariance + processNoise * elapsedSeconds.coerceIn(0.05, 10.0)
+        val safeElapsedSeconds = if (elapsedSeconds.isFinite()) elapsedSeconds.coerceIn(0.05, 10.0) else 1.0
+        val predictedCovariance = errorCovariance + processNoise * safeElapsedSeconds
 
         // Correct.
         val kalmanGain = predictedCovariance / (predictedCovariance + measurementNoise)
@@ -126,16 +143,23 @@ class RssiProcessor(
 
     /** Feeds one raw RSSI reading in; returns the smoothed estimate, or null if this sample was rejected as noise (the previous estimate still stands). */
     fun process(rawRssi: Int, elapsedRealtimeMillis: Long? = null): Double? {
+        if (rawRssi !in MIN_VALID_RSSI..MAX_VALID_RSSI) return null
         val accepted = outlierWindow.accept(rawRssi.toDouble()) ?: return null
+        val timestamp = elapsedRealtimeMillis?.takeIf { it >= 0L }
         val previous = lastAcceptedAtMillis
-        val elapsedSeconds = if (previous != null && elapsedRealtimeMillis != null) {
-            (elapsedRealtimeMillis - previous).coerceAtLeast(0L) / 1000.0
+        val elapsedSeconds = if (previous != null && timestamp != null) {
+            (timestamp - previous).coerceAtLeast(0L) / 1000.0
         } else 1.0
-        if (elapsedRealtimeMillis != null) lastAcceptedAtMillis = elapsedRealtimeMillis
+        if (timestamp != null) lastAcceptedAtMillis = timestamp
         return kalman.update(accepted, elapsedSeconds)
     }
 
     fun currentEstimate(): Double? = kalman.currentEstimate()
+
+    companion object {
+        const val MIN_VALID_RSSI = -127
+        const val MAX_VALID_RSSI = 20
+    }
 }
 
 /**
@@ -149,6 +173,8 @@ class RssiProcessor(
  * 0%, and -40 dBm (device essentially in-hand) maps to 100%.
  */
 fun rssiToProximityScore(smoothedRssi: Double, farRssi: Double = -85.0, nearRssi: Double = -40.0): Int {
+    require(smoothedRssi.isFinite()) { "smoothedRssi must be finite" }
+    require(farRssi.isFinite() && nearRssi.isFinite() && nearRssi > farRssi) { "nearRssi must be finite and greater than farRssi" }
     val clamped = smoothedRssi.coerceIn(farRssi, nearRssi)
     val normalized = (clamped - farRssi) / (nearRssi - farRssi)
     return (normalized * 100).toInt().coerceIn(0, 100)

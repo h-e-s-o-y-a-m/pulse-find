@@ -74,6 +74,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.data.AppDatabase
 import com.hes0yam.pulsefind.scan.BleDevice
+import com.hes0yam.pulsefind.scan.isSignalFresh
+import com.hes0yam.pulsefind.scan.signalAgeSeconds
 import com.hes0yam.pulsefind.signal.PROXIMITY_HOT_THRESHOLD
 import com.hes0yam.pulsefind.signal.PROXIMITY_WARM_THRESHOLD
 import com.hes0yam.pulsefind.signal.ProximityLevel
@@ -109,18 +111,18 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
     var proximityLevel by remember { mutableStateOf(device.proximityLevel) }
     var smoothedRssi by remember { mutableIntStateOf(device.smoothedRssi.toInt()) }
     var isDeviceFound by remember(device.address) { mutableStateOf(false) }
-    var lastSignalAtMillis by remember(device.address) { mutableLongStateOf(device.lastSeenAtMillis) }
-    var clockNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lastSignalAtElapsedRealtimeMillis by remember(device.address) { mutableLongStateOf(device.lastSeenAtElapsedRealtimeMillis) }
+    var clockNowMillis by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
 
     LaunchedEffect(device.address) {
         while (isActive) {
-            clockNowMillis = System.currentTimeMillis()
+            clockNowMillis = android.os.SystemClock.elapsedRealtime()
             delay(1000)
         }
     }
 
-    val signalAgeSeconds = ((clockNowMillis - lastSignalAtMillis).coerceAtLeast(0L) / 1000L).toInt()
-    val hasFreshSignal = signalAgeSeconds <= SIGNAL_FRESH_FOR_SECONDS
+    val signalAge = signalAgeSeconds(clockNowMillis, lastSignalAtElapsedRealtimeMillis)
+    val hasFreshSignal = isSignalFresh(clockNowMillis, lastSignalAtElapsedRealtimeMillis, SIGNAL_FRESH_FOR_SECONDS)
 
     DisposableEffect(device.address) {
         val adapter = BluetoothAdapter.getDefaultAdapter()
@@ -176,7 +178,7 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
         if (liveDevice == null) {
             isDeviceFound = false
         } else {
-            lastSignalAtMillis = liveDevice.lastSeenAtMillis
+            lastSignalAtElapsedRealtimeMillis = liveDevice.lastSeenAtElapsedRealtimeMillis
             if (liveDevice.proximityScore < DEVICE_FOUND_RESET_THRESHOLD) isDeviceFound = false
             proximityScore = liveDevice.proximityScore
             proximityLevel = liveDevice.proximityLevel
@@ -261,9 +263,9 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                 text = when {
                     focusedAddress != device.address -> "Адрес изменился — устройство сопоставлено по BLE-рекламе"
                     !device.isBonded && !hasFreshSignal -> "Адрес BLE мог измениться; выберите устройство повторно в списке"
-                    !hasFreshSignal -> "Сигнал не обновлялся $signalAgeSeconds сек."
-                    signalAgeSeconds == 0 -> "Сигнал обновляется сейчас"
-                    else -> "Последнее обновление: $signalAgeSeconds сек. назад"
+                    !hasFreshSignal -> "Сигнал не обновлялся $signalAge сек."
+                    signalAge == 0 -> "Сигнал обновляется сейчас"
+                    else -> "Последнее обновление: $signalAge сек. назад"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (hasFreshSignal) PulseTextSecondary else PulseAmber,

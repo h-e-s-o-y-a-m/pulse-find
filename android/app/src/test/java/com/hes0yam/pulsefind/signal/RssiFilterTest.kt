@@ -1,6 +1,7 @@
 package com.hes0yam.pulsefind.signal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,42 @@ class RssiFilterTest {
     }
 
     @Test
+    fun `MAD window rejects isolated spike and accepts a stable new cluster`() {
+        val window = OutlierRejectingWindow(windowSize = 6, maxConsecutiveRejections = 3)
+        repeat(6) { window.accept(-60.0) }
+        assertNull(window.accept(-95.0))
+        assertNull(window.accept(-80.0))
+        assertNull(window.accept(-80.5))
+        assertNull(window.accept(-80.0))
+        // The fourth mutually consistent shift is accepted; one unrelated spike did not count.
+        assertEquals(-80.0, window.accept(-80.0))
+    }
+
+    @Test
+    fun `outlier window adapts to gradual movement without admitting a single abrupt jump`() {
+        val window = OutlierRejectingWindow(windowSize = 6, maxConsecutiveRejections = 3)
+        repeat(6) { window.accept(-60.0) }
+        assertNull(window.accept(-90.0))
+        assertNull(window.accept(-80.0))
+        assertNull(window.accept(-84.0))
+        assertNull(window.accept(-88.0))
+        assertEquals(-92.0, window.accept(-92.0))
+    }
+
+    @Test
+    fun `window rejects non-finite inputs and validates configuration`() {
+        val window = OutlierRejectingWindow()
+        assertNull(window.accept(Double.NaN))
+        assertNull(window.accept(Double.POSITIVE_INFINITY))
+        assertEquals(-60.0, window.accept(-60.0))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `zero-sized outlier window is rejected`() {
+        OutlierRejectingWindow(windowSize = 0)
+    }
+
+    @Test
     fun `kalman filter converges toward a noisy but stable signal`() {
         val kalman = KalmanRssiFilter(processNoise = 0.6, measurementNoise = 4.0)
         val noisySamples = listOf(-60.0, -63.0, -58.0, -61.0, -59.0, -62.0, -60.0, -61.0)
@@ -56,6 +93,48 @@ class RssiFilterTest {
     }
 
     @Test
+    fun `elapsed time changes responsiveness and invalid elapsed falls back safely`() {
+        val fast = KalmanRssiFilter(initialEstimate = -60.0)
+        val slow = KalmanRssiFilter(initialEstimate = -60.0)
+        val fastResult = fast.update(-80.0, elapsedSeconds = 0.05)
+        val slowResult = slow.update(-80.0, elapsedSeconds = 10.0)
+        assertTrue(slowResult < fastResult)
+        assertTrue(KalmanRssiFilter(initialEstimate = -60.0).update(-80.0, Double.NaN).isFinite())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `zero measurement noise is rejected`() {
+        KalmanRssiFilter(measurementNoise = 0.0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `non-finite measurement is rejected`() {
+        KalmanRssiFilter().update(Double.NaN)
+    }
+
+    @Test
+    fun `RSSI processor rejects unavailable and out of range values`() {
+        val processor = RssiProcessor()
+        assertNull(processor.process(127)) // Android RSSI_UNAVAILABLE sentinel
+        assertNull(processor.process(-128))
+        assertNull(processor.process(21))
+        assertNull(processor.currentEstimate())
+        assertEquals(-127.0, processor.process(-127, elapsedRealtimeMillis = 1_000))
+        val highRssiEstimate = processor.process(20, elapsedRealtimeMillis = 2_000)
+        assertTrue(highRssiEstimate != null && highRssiEstimate in -127.0..20.0)
+    }
+
+    @Test
+    fun `negative or backwards timestamps do not poison processor state`() {
+        val processor = RssiProcessor()
+        assertEquals(-60.0, processor.process(-60, elapsedRealtimeMillis = -1))
+        val backwards = processor.process(-61, elapsedRealtimeMillis = 0)
+        assertTrue(backwards != null && backwards.isFinite())
+        val later = processor.process(-62, elapsedRealtimeMillis = 1_000)
+        assertTrue(later != null && later.isFinite())
+    }
+
+    @Test
     fun `rssi to proximity score is monotonic and clamped`() {
         assertEquals(0, rssiToProximityScore(-100.0))
         assertEquals(100, rssiToProximityScore(-20.0))
@@ -65,6 +144,11 @@ class RssiFilterTest {
         val far = rssiToProximityScore(-80.0)
         val near = rssiToProximityScore(-50.0)
         assertTrue(near > far)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `invalid score calibration is rejected`() {
+        rssiToProximityScore(-60.0, farRssi = -40.0, nearRssi = -85.0)
     }
 
     @Test
