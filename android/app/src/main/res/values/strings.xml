@@ -1,45 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PulseFind</string>
+    <string name="app_name" translatable="false">PulseFind</string>
+    <!-- Language names stay in their own language in every translation. -->
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_russian" translatable="false">Русский</string>
+    <!-- Language of this file; dates and numbers are formatted with it. -->
+    <string name="ui_language">en</string>
 
-    <!-- Onboarding: honest expectations, per tech spec "Превентивный онбординг" -->
-    <string name="onboarding_title_1">Bluetooth — это радио, а не рентген</string>
-    <string name="onboarding_body_1">Сигнал не проходит сквозь металлические экраны, толстые бетонные стены и воду. Если устройство за такой преградой, найти его будет сложнее или не получится совсем.</string>
+    <!-- Onboarding: honest expectations, per tech spec -->
+    <string name="onboarding_title_1">Bluetooth is radio, not X-ray</string>
+    <string name="onboarding_body_1">The signal does not pass through metal, thick concrete walls or water. If the device is behind something like that, finding it will be harder or impossible.</string>
+    <string name="onboarding_title_2">A dead device does not answer</string>
+    <string name="onboarding_body_2">A device with an empty battery, or earbuds in a closed case without its own Bluetooth module, sends no radio signal. PulseFind cannot search for it then. For a paired device, it can only show where and when it last disconnected.</string>
+    <string name="onboarding_title_3">Signal strength ≠ exact distance</string>
+    <string name="onboarding_body_3">Radio waves bounce off walls and furniture, so the raw RSSI jumps around. Instead of a false “1.2 meters”, PulseFind shows a smoothed proximity level: Cold, Warm or Hot. The vibration gets faster as you get closer.</string>
+    <string name="onboarding_title_4">Not a GPS tracker</string>
+    <string name="onboarding_body_4">PulseFind works within the Bluetooth range of your phone, usually a few dozen meters indoors. To find things farther away, for example in another part of the city, you need a separate GPS tracker.</string>
+    <string name="onboarding_cta_next">Next</string>
+    <string name="onboarding_cta_start">Got it, start</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_step">STEP %1$d OF %2$d</string>
 
-    <string name="onboarding_title_2">Разряженное устройство не отвечает</string>
-    <string name="onboarding_body_2">Полностью севшая батарея и наушники, убранные в закрытый кейс без своего Bluetooth-модуля, физически не передают радиосигнал. В этих случаях PulseFind покажет только точку и время последней радиофиксации на карте — не сможет найти вещь в реальном времени.</string>
-
-    <string name="onboarding_title_3">Сила сигнала ≠ точные метры</string>
-    <string name="onboarding_body_3">Радиоволны отражаются от стен и мебели, поэтому сырой RSSI скачет. Вместо ложных «1.2 метра» PulseFind показывает сглаженный индекс близости — Холодно / Тепло / Горячо — и усиливает вибрацию по мере приближения.</string>
-
-    <string name="onboarding_title_4">Не замена GPS-трекеру</string>
-    <string name="onboarding_body_4">PulseFind работает в пределах дальности Bluetooth вашего смартфона — обычно это несколько десятков метров в помещении. Для поиска вещей за городом или в другом районе нужен отдельный GPS-маяк.</string>
-
-    <string name="onboarding_cta_next">Далее</string>
-    <string name="onboarding_cta_start">Понятно, начать</string>
-    <string name="onboarding_skip">Пропустить</string>
+    <!-- Permissions gate -->
+    <string name="permission_title">Permissions needed</string>
+    <string name="permission_body">PulseFind needs Bluetooth and precise location to find devices and remember where they disconnected, and notifications to tell you about it. This data is used only on your phone.</string>
+    <string name="permission_grant">Allow access</string>
 
     <!-- Scan screen -->
-    <string name="scan_title">Сканирование</string>
-    <string name="scan_start">Начать сканирование</string>
-    <string name="scan_stop">Остановить</string>
-    <string name="scan_found_devices">Найденные устройства</string>
-    <string name="scan_empty">Устройства не найдены. Убедитесь, что Bluetooth включён на искомом устройстве.</string>
-    <string name="scan_in_progress">Сканирование…</string>
-    <string name="scan_idle">Сканирование остановлено</string>
+    <string name="scan_title">Scan</string>
+    <string name="scan_start">Start scan</string>
+    <string name="scan_stop">Stop</string>
+    <string name="scan_found_devices">Found devices</string>
+    <string name="scan_empty">No devices found. Make sure the device you are looking for has Bluetooth turned on.</string>
+    <string name="scan_radar">RADAR</string>
+    <string name="scan_live">LIVE</string>
+    <string name="scan_paused">PAUSED</string>
+    <string name="scan_ready">Ready to search</string>
+    <string name="scan_searching_hint">Looking for nearby Bluetooth devices</string>
+    <string name="scan_start_hint">Start a scan to begin</string>
+    <string name="scan_no_paired">None of the devices nearby are paired. Switch to “All” to see the rest.</string>
+    <string name="scan_not_started">Start a scan and the Bluetooth devices it finds will appear here.</string>
+    <string name="scan_focused">IN FOCUS</string>
+    <string name="scan_paired">PAIRED</string>
+    <string name="scan_level_hot">Nearby</string>
+    <string name="scan_filter_all">All</string>
+    <string name="scan_filter_paired">Paired</string>
+
+    <!-- Radar, read by TalkBack -->
+    <string name="radar_stopped_description">Radar, scan stopped</string>
+    <string name="radar_empty_description">Radar, scanning, no devices found yet</string>
+    <string name="radar_devices_description">Radar, scanning, devices found: %1$d</string>
+
+    <!-- Devices -->
+    <string name="device_unknown">Unknown device</string>
 
     <!-- Active search -->
-    <string name="search_play_sound">Включить звук</string>
-    <string name="search_last_location">Последнее местоположение</string>
-    <string name="search_build_route">Построить маршрут</string>
-    <string name="search_no_map_app">Не найдено приложение с картами</string>
-    <string name="search_device_found">Устройство найдено!</string>
-    <string name="proximity_cold">Холодно</string>
-    <string name="proximity_warm">Тепло</string>
-    <string name="proximity_hot">Горячо! Устройство рядом</string>
+    <string name="search_play_sound">Play sound</string>
+    <string name="search_last_location">Last location</string>
+    <string name="search_build_route">Get directions</string>
+    <string name="search_no_map_app">No map app found</string>
+    <string name="search_device_found">Device found!</string>
+    <string name="search_label">ACTIVE SEARCH</string>
+    <string name="search_address_followed">The device changed its address. PulseFind recognized it by its signal data</string>
+    <string name="search_address_lost">The BLE address may have changed. Select the device in the list again</string>
+    <string name="search_signal_stale">No signal update for %1$d s</string>
+    <string name="search_signal_now">Signal is updating now</string>
+    <string name="search_signal_age">Last update: %1$d s ago</string>
+    <string name="search_sound_checking">Checking whether the device can play a sound…</string>
+    <string name="search_sound_unsupported">The device cannot play a sound remotely (no Find Me profile)</string>
 
-    <!-- Permissions -->
-    <string name="permission_title">Нужен доступ к Bluetooth и геолокации</string>
-    <string name="permission_body">Чтобы искать устройства и запоминать место последней радиофиксации, PulseFind запросит доступ к Bluetooth-сканированию и геопозиции. Это используется только локально, на вашем телефоне.</string>
-    <string name="permission_grant">Предоставить доступ</string>
+    <!-- Proximity levels -->
+    <string name="proximity_cold">Cold</string>
+    <string name="proximity_warm">Warm</string>
+    <string name="proximity_hot">Hot! The device is nearby</string>
+
+    <!-- History -->
+    <string name="history_label">YOUR FINDS</string>
+    <string name="history_title">History</string>
+    <string name="history_empty_title">Your finds will appear here</string>
+    <string name="history_empty_text">The last location is saved when a paired device disconnects.</string>
+    <string name="history_coordinates">COORDINATES</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_search">Device search</string>
+    <string name="settings_paired_only">Paired devices only</string>
+    <string name="settings_paired_only_hint">Hide nearby unpaired BLE devices from the list and the radar</string>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_section_intro">Introduction</string>
+    <string name="settings_replay_intro">Show the introduction again</string>
+    <string name="settings_replay_intro_hint">What Bluetooth search can and cannot do, 4 screens</string>
+    <string name="settings_section_permissions">Permissions</string>
+    <string name="settings_permission_core">Bluetooth, location, notifications</string>
+    <string name="settings_permission_background">Background location</string>
+    <string name="settings_permission_background_hint">Without it, the last location is not saved when a device disconnects</string>
+    <string name="settings_permission_granted">Granted</string>
+    <string name="settings_permission_denied">Not granted</string>
+    <string name="settings_open_app_settings">Open app settings</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_clear_history">Clear history</string>
+    <string name="settings_clear_history_hint">Deletes all saved locations</string>
+    <string name="settings_version">Version %1$s</string>
+
+    <!-- Language picker -->
+    <string name="language_system">Automatic</string>
+    <string name="language_system_hint">Same as the phone. English if the phone language is not supported</string>
+
+    <!-- Clear history dialog -->
+    <string name="clear_history_title">Clear history?</string>
+    <string name="clear_history_text">All saved locations will be permanently deleted.</string>
+    <string name="clear_history_confirm">Clear</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Notifications -->
+    <string name="notif_lost_channel">Device disconnected</string>
+    <string name="notif_lost_channel_description">Alerts when a paired device disconnects</string>
+    <string name="notif_lost_title">%1$s disconnected</string>
+    <string name="notif_lost_text">The place and time of the last signal are saved in PulseFind history.</string>
+    <string name="notif_search_channel">Active search</string>
+    <string name="notif_search_title">PulseFind is looking for devices</string>
+    <string name="notif_search_text">Live Bluetooth scan in progress</string>
 </resources>

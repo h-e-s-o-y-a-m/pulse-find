@@ -3,8 +3,8 @@ package com.hes0yam.pulsefind
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,7 +15,7 @@ import com.hes0yam.pulsefind.ui.theme.PulseFindTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     // null until DataStore has been read. PulseFindApp picks its start screen
     // once, so composing it with a guessed "false" would show onboarding

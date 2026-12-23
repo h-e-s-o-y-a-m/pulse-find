@@ -4,98 +4,102 @@
 
 # PulseFind
 
-**Поиск Bluetooth-устройств по силе сигнала на Android**
+**Find Bluetooth devices by signal strength on Android**
 
 [![CI](https://github.com/h-e-s-o-y-a-m/pulse-find/actions/workflows/android-ci.yml/badge.svg)](https://github.com/h-e-s-o-y-a-m/pulse-find/actions/workflows/android-ci.yml)
-[![Релиз](https://img.shields.io/github/v/release/h-e-s-o-y-a-m/pulse-find?label=release&color=1FD8A6)](https://github.com/h-e-s-o-y-a-m/pulse-find/releases/latest)
+[![Release](https://img.shields.io/github/v/release/h-e-s-o-y-a-m/pulse-find?label=release&color=1FD8A6)](https://github.com/h-e-s-o-y-a-m/pulse-find/releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-17222E)
 
-<img src="docs/screenshots/hero.webp" alt="Экраны «Сканирование», «Активный поиск» и «История»">
+**English** · [Русский](README.ru.md)
+
+<img src="docs/screenshots/en/hero.webp" alt="Scan, Active search and History screens">
 
 </div>
 
-PulseFind помогает найти наушники, часы, браслет или метку, которые остались где-то рядом. Приложение показывает, сильнее или слабее становится сигнал, пока вы ходите по комнате. Для сопряжённых устройств оно ещё и запоминает место, где пропала связь.
+PulseFind helps you find earbuds, a watch, a fitness band or a tag that you left somewhere nearby. It shows whether the signal gets stronger or weaker as you walk around the room. For paired devices it also remembers where the connection was lost.
 
-## Экраны
+## Screens
 
-| Устройство найдено | Введение | Настройки |
+| Device found | Introduction | Settings |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/found.webp" width="220" alt="Активный поиск, устройство найдено"> | <img src="docs/screenshots/onboarding.webp" width="220" alt="Введение"> | <img src="docs/screenshots/settings.webp" width="220" alt="Настройки"> |
+| <img src="docs/screenshots/en/found.webp" width="220" alt="Active search, device found"> | <img src="docs/screenshots/en/onboarding.webp" width="220" alt="Introduction"> | <img src="docs/screenshots/en/settings.webp" width="220" alt="Settings"> |
 
-На скриншотах демонстрационные данные.
+Screenshots show demo data.
 
-| Экран | Что на нём есть |
+| Screen | What you get |
 |---|---|
-| **Сканирование** | Радар и список Bluetooth LE-устройств поблизости: имя, адрес, сила сигнала и близость в процентах. Можно оставить только сопряжённые |
-| **Активный поиск** | Шкала близости для одного устройства, вибрация, звуковой сигнал и координаты последней связи |
-| **История** | Координаты и время отключения сопряжённых устройств, до 500 последних записей |
-| **Настройки** | Фильтр устройств, состояние разрешений, повтор введения, очистка истории |
+| **Scan** | A radar and a list of nearby Bluetooth LE devices: name, address, signal strength and proximity in percent. You can show paired devices only |
+| **Active search** | A proximity gauge for one device, vibration, a sound alert and the coordinates of the last location |
+| **History** | Coordinates and time of paired device disconnections, up to the 500 latest records |
+| **Settings** | Device filter, language, permission status, replaying the introduction, clearing the history |
 
-## Как искать
+## How to search
 
-1. Включите на телефоне Bluetooth и геолокацию, нажмите **Начать сканирование** и выберите устройство в списке.
-2. Медленно ходите по комнате. Чем сильнее сигнал, тем ближе стрелка к зелёной зоне и тем чаще вибрация.
-3. Если устройство умеет подавать звук по команде, через несколько секунд станет доступна кнопка **Включить звук**. Если не умеет или не ответило, кнопка останется неактивной.
-4. Когда сигнал станет сильным и продержится полторы секунды, появится надпись «Устройство найдено!».
-5. Вернитесь к списку и нажмите **Остановить**. До этого сканирование продолжается, даже если свернуть приложение, и расходует батарею.
+1. Turn on Bluetooth and location on the phone, tap **Start scan** and select a device in the list.
+2. Walk around the room slowly. The stronger the signal, the closer the needle is to the green zone and the faster the vibration.
+3. If the device can play a sound on command, the **Play sound** button becomes available in a few seconds. If it cannot or does not respond, the button stays disabled.
+4. When the signal gets strong and stays strong for a second and a half, “Device found!” appears.
+5. Go back to the list and tap **Stop**. Until then the scan keeps running and using the battery, even if you leave the app.
 
-Если под шкалой написано «Сигнал не обновлялся…» или «Адрес BLE мог измениться…», стрелка показывает старое значение. Во втором случае выберите устройство в списке заново.
+If the text under the gauge says “No signal update for…” or “The BLE address may have changed…”, the needle shows an old value. In the second case, select the device in the list again.
 
-На радаре устройства с сильным сигналом ближе к центру. Направление точки ничего не значит: определить сторону, с которой идёт сигнал, приложение не может.
+On the radar, devices with a stronger signal are closer to the center. The direction of a dot means nothing: the app cannot tell which side the signal comes from.
 
-## Место последней связи
+## Last location
 
-Когда сопряжённое устройство отключается от телефона, PulseFind один раз определяет координаты, сохраняет их в «Историю» и присылает уведомление. Так происходит при любом отключении, в том числе когда вы сами выключили наушники. Постоянного сканирования в фоне для этого нет.
+When a paired device disconnects from the phone, PulseFind gets the coordinates once, saves them to History and sends a notification. This happens on every disconnection, including when you turn the earbuds off yourself. It does not need constant scanning in the background.
 
-Нужны сервисы Google Play, включённая геолокация и точный доступ к ней, а на Android 10 и новее ещё и доступ в фоне («Разрешить всегда»). Если телефон не успел определить координаты за 8 секунд, запись не появится.
+It needs Google Play services, location turned on and precise location access, and on Android 10 or newer also background access (“Allow all the time”). If the phone does not get the coordinates within 8 seconds, nothing is saved.
 
-## Чего приложение не может
+## What it cannot do
 
 > [!IMPORTANT]
-> PulseFind не показывает расстояние в метрах. Сигнал отражается от стен и мебели и ослабевает за телом человека, поэтому точного расстояния по нему не получить.
+> PulseFind does not show the distance in meters. The signal bounces off walls and furniture and gets weaker behind a person's body, so it cannot give an exact distance.
 
-- Найти разряженное или выключенное устройство, а также наушники в закрытом кейсе, если у кейса нет своего Bluetooth.
-- Увидеть устройство, которое не передаёт сигналы Bluetooth Low Energy. Некоторые наушники не делают этого совсем или пока подключены к телефону.
-- Заменить GPS-трекер: поиск работает только в радиусе действия Bluetooth.
-- Надёжно узнавать чужие и несопряжённые устройства: многие из них регулярно меняют Bluetooth-адрес и не сообщают имя.
+- Find a device that is off or out of battery, or earbuds in a closed case if the case has no Bluetooth of its own.
+- See a device that does not send Bluetooth Low Energy signals. Some earbuds never do, or stop while they are connected to a phone.
+- Replace a GPS tracker: search works only within Bluetooth range.
+- Reliably recognize other people's or unpaired devices: many of them regularly change their Bluetooth address and do not report a name.
 
-## Конфиденциальность
+## Privacy
 
-У приложения нет доступа в интернет, аккаунтов, рекламы и аналитики. История хранится на телефоне. Если в Android включено резервное копирование, она может попасть в резервную копию вместе с данными других приложений. Удалить историю с телефона можно в настройках PulseFind.
+The app has no internet permission, no accounts, no ads and no analytics. History stays on the phone. If Android backup is turned on, history may be included in the backup along with data from other apps. You can delete the history from the phone in PulseFind settings.
 
-## Установка
+## Install
 
-1. Скачайте файл `PulseFind-<версия>.apk` из [последнего релиза](https://github.com/h-e-s-o-y-a-m/pulse-find/releases/latest) и откройте его на телефоне с Android 8.0 или новее. Если Android спросит, разрешите установку из этого источника.
-2. Разрешите доступ к Bluetooth, точной геолокации и уведомлениям. Без него сканирование не откроется.
-3. Чтобы сохранялось место последней связи, выберите для геолокации «Разрешить всегда». Если пропустили этот запрос, откройте в PulseFind **Настройки → Открыть настройки приложения**.
+1. Download `PulseFind-<version>.apk` from the [latest release](https://github.com/h-e-s-o-y-a-m/pulse-find/releases/latest) and open it on a phone with Android 8.0 or newer. If Android asks, allow installing apps from this source.
+2. Allow access to Bluetooth, precise location and notifications. The scan screen does not open without these permissions.
+3. To save the last location, choose “Allow all the time” for location. If you skipped that request, open **Settings → Open app settings** in PulseFind.
 
-Интерфейс на русском языке, тема тёмная.
+The app is in English and Russian. It follows the phone's language and uses English if that language is not supported. You can also choose the language in **Settings**. The theme is dark.
 
-## Сборка
+## Build
 
-Нужны JDK 17 и Android SDK Platform 34. Путь к SDK укажите в `android/local.properties` (`sdk.dir=…`) или в переменной `ANDROID_HOME`.
+You need JDK 17 and Android SDK Platform 34. Set the SDK path in `android/local.properties` (`sdk.dir=…`) or in the `ANDROID_HOME` variable.
 
 ```bash
 cd android
 ./gradlew assembleDebug
 ```
 
-APK появится в `android/app/build/outputs/apk/debug`.
+The APK is in `android/app/build/outputs/apk/debug`.
 
-Перед pull request запустите модульные тесты и lint:
+Before a pull request, run the unit tests and lint:
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-Тест базы данных запускается отдельно, на подключённом телефоне или эмуляторе:
+The database test runs separately, on a connected phone or emulator:
 
 ```bash
 ./gradlew connectedDebugAndroidTest
 ```
 
-## Документация
+## Documentation
 
-- [Архитектура](docs/architecture.md): из чего состоит приложение и как выпускаются релизы
-- [Конспект технической спецификации](docs/tech-spec-summary.md): почему приняты такие решения
-- [Инструкции для AI-агентов](AGENTS.md)
+These documents are in Russian.
+
+- [Architecture](docs/architecture.md): what the app consists of and how releases are made
+- [Technical specification summary](docs/tech-spec-summary.md): the reasons behind the decisions
+- [Instructions for AI agents](AGENTS.md)

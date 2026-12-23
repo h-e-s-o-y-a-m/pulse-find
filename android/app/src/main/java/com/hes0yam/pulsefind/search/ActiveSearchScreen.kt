@@ -231,9 +231,9 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("АКТИВНЫЙ ПОИСК", style = MaterialTheme.typography.labelSmall, color = PulseGreen, letterSpacing = 1.5.sp)
+                Text(stringResource(R.string.search_label), style = MaterialTheme.typography.labelSmall, color = PulseGreen, letterSpacing = 1.5.sp)
                 Text(
-                    text = device.displayName,
+                    text = device.displayName ?: stringResource(R.string.device_unknown),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -263,11 +263,11 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
             )
             Text(
                 text = when {
-                    focusedAddress != device.address -> "Адрес изменился — устройство сопоставлено по BLE-рекламе"
-                    !device.isBonded && !hasFreshSignal -> "Адрес BLE мог измениться; выберите устройство повторно в списке"
-                    !hasFreshSignal -> "Сигнал не обновлялся $signalAge сек."
-                    signalAge == 0 -> "Сигнал обновляется сейчас"
-                    else -> "Последнее обновление: $signalAge сек. назад"
+                    focusedAddress != device.address -> stringResource(R.string.search_address_followed)
+                    !device.isBonded && !hasFreshSignal -> stringResource(R.string.search_address_lost)
+                    !hasFreshSignal -> stringResource(R.string.search_signal_stale, signalAge)
+                    signalAge == 0 -> stringResource(R.string.search_signal_now)
+                    else -> stringResource(R.string.search_signal_age, signalAge)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (hasFreshSignal) PulseTextSecondary else PulseAmber,
@@ -324,9 +324,9 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
 
         Text(
             text = when (soundSupport) {
-                SoundAlertSupport.CHECKING -> "Проверяем поддержку звукового сигнала…"
+                SoundAlertSupport.CHECKING -> stringResource(R.string.search_sound_checking)
                 SoundAlertSupport.SUPPORTED -> stringResource(R.string.search_play_sound)
-                SoundAlertSupport.UNSUPPORTED -> "Устройство не поддерживает удалённый звуковой сигнал (нет профиля Find Me)"
+                SoundAlertSupport.UNSUPPORTED -> stringResource(R.string.search_sound_unsupported)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = PulseTextSecondary,
@@ -350,14 +350,15 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                val formatted = remember(detection.timestampMillis) {
-                    SimpleDateFormat("dd MMM, HH:mm", Locale("ru")).format(Date(detection.timestampMillis))
+                val locale = Locale(stringResource(R.string.ui_language))
+                val formatted = remember(detection.timestampMillis, locale) {
+                    SimpleDateFormat("dd MMM, HH:mm", locale).format(Date(detection.timestampMillis))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.LocationOn, contentDescription = null, tint = PulseTextSecondary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "$formatted · %.5f, %.5f".format(detection.latitude, detection.longitude),
+                        text = "$formatted · %.5f, %.5f".format(locale, detection.latitude, detection.longitude),
                         style = MaterialTheme.typography.bodyMedium,
                         color = PulseTextSecondary,
                     )

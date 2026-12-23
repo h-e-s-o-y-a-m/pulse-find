@@ -24,4 +24,21 @@ class AppPreferencesTest {
         assertEquals(DeviceFilterMode.ALL, parseDeviceFilterMode("SOME_REMOVED_CONSTANT"))
         assertEquals(DeviceFilterMode.ALL, parseDeviceFilterMode(""))
     }
+
+    @Test
+    fun `no per-app language means following the system`() {
+        assertEquals(AppLanguage.SYSTEM, parseAppLanguage(""))
+    }
+
+    @Test
+    fun `every language round-trips through its tag`() {
+        AppLanguage.entries.forEach { assertEquals(it, parseAppLanguage(it.languageTag)) }
+    }
+
+    @Test
+    fun `regional tags and lists match by first language, unsupported ones fall back to system`() {
+        assertEquals(AppLanguage.RUSSIAN, parseAppLanguage("ru-RU"))
+        assertEquals(AppLanguage.ENGLISH, parseAppLanguage("en-GB,ru-RU"))
+        assertEquals(AppLanguage.SYSTEM, parseAppLanguage("de-DE"))
+    }
 }

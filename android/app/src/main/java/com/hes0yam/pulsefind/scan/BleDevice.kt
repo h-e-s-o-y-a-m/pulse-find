@@ -15,7 +15,8 @@ data class BleDevice(
     /** Conservative advertisement signature; null when the payload cannot identify this device reliably. */
     val advertisementFingerprint: String? = null,
 ) {
-    val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: "Неизвестное устройство"
+    /** Null when the device does not advertise a name; the UI then shows a localized placeholder. */
+    val displayName: String? get() = name?.takeIf { it.isNotBlank() }
 }
 
 fun signalAgeSeconds(nowElapsedRealtimeMillis: Long, lastSeenAtElapsedRealtimeMillis: Long): Int =

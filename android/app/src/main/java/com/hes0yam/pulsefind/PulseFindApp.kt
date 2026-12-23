@@ -9,6 +9,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +34,41 @@ private sealed class Screen {
     data object Settings : Screen()
 }
 
+/**
+ * ActiveSearch is not saved: it holds a live [BleDevice] reading that would be
+ * stale after recreation, so the user lands on the scan list underneath it.
+ */
+private fun backStackSaver(start: List<Screen>, permissionsGranted: Boolean) = listSaver<List<Screen>, String>(
+    save = { stack ->
+        stack.mapNotNull { screen ->
+            when (screen) {
+                Screen.Onboarding -> "onboarding"
+                Screen.Permissions -> "permissions"
+                Screen.Scan -> "scan"
+                Screen.History -> "history"
+                Screen.Settings -> "settings"
+                is Screen.ActiveSearch -> null
+            }
+        }
+    },
+    restore = { names ->
+        names.mapNotNull { name ->
+            when (name) {
+                "onboarding" -> Screen.Onboarding
+                "permissions" -> Screen.Permissions
+                "scan" -> Screen.Scan
+                "history" -> Screen.History
+                "settings" -> Screen.Settings
+                else -> null
+            }
+        }.takeIf { stack ->
+            // Permissions may have been revoked while the app was away; the
+            // normal start screen asks for them again.
+            stack.isNotEmpty() && (permissionsGranted || Screen.Scan !in stack)
+        } ?: start
+    },
+)
+
 @Composable
 fun PulseFindApp(
     onboardingDone: Boolean,
@@ -49,17 +86,16 @@ fun PulseFindApp(
     // now does the obvious thing everywhere except the root (Scan), where
     // there is nothing left to pop — that's where it should fall through
     // to the platform default (minimize).
-    var backStack by remember {
-        mutableStateOf(
-            listOf<Screen>(
-                when {
-                    !onboardingDone -> Screen.Onboarding
-                    !permissionsGranted -> Screen.Permissions
-                    else -> Screen.Scan
-                },
-            ),
-        )
-    }
+    val start = listOf(
+        when {
+            !onboardingDone -> Screen.Onboarding
+            !permissionsGranted -> Screen.Permissions
+            else -> Screen.Scan
+        },
+    )
+    // Saved across activity recreation: changing the language in Settings
+    // recreates the activity and must not throw the user back to Scan.
+    var backStack by rememberSaveable(stateSaver = backStackSaver(start, permissionsGranted)) { mutableStateOf(start) }
 
     // Permission grant can land while the user is sitting on the
     // Permissions gate screen (returning from the system dialog) — advance

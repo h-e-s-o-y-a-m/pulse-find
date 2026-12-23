@@ -159,10 +159,10 @@ fun ScanScreen(
                     }
                     Row {
                         IconButton(onClick = onOpenHistory) {
-                            Icon(Icons.Filled.History, contentDescription = "История", tint = PulseTextSecondary)
+                            Icon(Icons.Filled.History, contentDescription = stringResource(R.string.history_title), tint = PulseTextSecondary)
                         }
                         IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Настройки", tint = PulseTextSecondary)
+                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title), tint = PulseTextSecondary)
                         }
                     }
                 }
@@ -184,7 +184,7 @@ fun ScanScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("РАДАР", style = MaterialTheme.typography.labelLarge, color = PulseTextSecondary, letterSpacing = 1.4.sp)
+                        Text(stringResource(R.string.scan_radar), style = MaterialTheme.typography.labelLarge, color = PulseTextSecondary, letterSpacing = 1.4.sp)
                         Row(
                             modifier = Modifier
                                 .background(PulseBackground.copy(alpha = 0.72f), RoundedCornerShape(50))
@@ -198,7 +198,7 @@ fun ScanScreen(
                             )
                             Spacer(modifier = Modifier.width(7.dp))
                             Text(
-                                text = if (isScanning) "В ЭФИРЕ" else "ПАУЗА",
+                                text = if (isScanning) stringResource(R.string.scan_live) else stringResource(R.string.scan_paused),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isScanning) PulseGreen else PulseTextSecondary,
                                 letterSpacing = 0.8.sp,
@@ -208,14 +208,14 @@ fun ScanScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     RadarView(devices = devices, isScanning = isScanning)
                     Text(
-                        text = if (isScanning) "%02d:%02d".format(minutes, seconds) else "Готов к поиску",
+                        text = if (isScanning) "%02d:%02d".format(minutes, seconds) else stringResource(R.string.scan_ready),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isScanning) PulseGreen else PulseTextSecondary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (isScanning) "Ищем Bluetooth-устройства рядом" else "Запустите сканирование, чтобы начать",
+                        text = if (isScanning) stringResource(R.string.scan_searching_hint) else stringResource(R.string.scan_start_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = PulseTextSecondary,
                         textAlign = TextAlign.Center,
@@ -255,9 +255,9 @@ fun ScanScreen(
             if (devices.isEmpty()) {
                 item {
                     val emptyText = if (filterMode == DeviceFilterMode.PAIRED_ONLY && allDevices.isNotEmpty()) {
-                        "Среди найденных поблизости нет сопряжённых устройств. Переключитесь на «Все», чтобы увидеть остальные."
+                        stringResource(R.string.scan_no_paired)
                     } else if (!isScanning) {
-                        "Запустите сканирование — найденные Bluetooth-устройства появятся здесь."
+                        stringResource(R.string.scan_not_started)
                     } else {
                         stringResource(R.string.scan_empty)
                     }
@@ -341,14 +341,14 @@ private fun DeviceRow(device: BleDevice, isFocused: Boolean, onClick: () -> Unit
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = device.displayName,
+                text = device.displayName ?: stringResource(R.string.device_unknown),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (isFocused) {
-                Text("В ФОКУСЕ", style = MaterialTheme.typography.labelSmall, color = PulseGreen)
+                Text(stringResource(R.string.scan_focused), style = MaterialTheme.typography.labelSmall, color = PulseGreen)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -360,7 +360,7 @@ private fun DeviceRow(device: BleDevice, isFocused: Boolean, onClick: () -> Unit
                 )
                 if (device.isBonded) {
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("СОПРЯЖЕНО", style = MaterialTheme.typography.labelSmall, color = PulseGreen)
+                    Text(stringResource(R.string.scan_paired), style = MaterialTheme.typography.labelSmall, color = PulseGreen)
                 }
             }
         }
@@ -380,10 +380,11 @@ private fun DeviceRow(device: BleDevice, isFocused: Boolean, onClick: () -> Unit
     }
 }
 
+@Composable
 private fun ProximityLevel.label(): String = when (this) {
-    ProximityLevel.COLD -> "Холодно"
-    ProximityLevel.WARM -> "Тепло"
-    ProximityLevel.HOT -> "Рядом"
+    ProximityLevel.COLD -> stringResource(R.string.proximity_cold)
+    ProximityLevel.WARM -> stringResource(R.string.proximity_warm)
+    ProximityLevel.HOT -> stringResource(R.string.scan_level_hot)
 }
 
 /**
@@ -399,13 +400,13 @@ private fun DeviceFilterToggle(mode: DeviceFilterMode, onModeChange: (DeviceFilt
         horizontalArrangement = Arrangement.Center,
     ) {
         FilterSegment(
-            label = "Все",
+            label = stringResource(R.string.scan_filter_all),
             selected = mode == DeviceFilterMode.ALL,
             onClick = { onModeChange(DeviceFilterMode.ALL) },
         )
         Spacer(modifier = Modifier.width(32.dp))
         FilterSegment(
-            label = "Сопряжённые",
+            label = stringResource(R.string.scan_filter_paired),
             selected = mode == DeviceFilterMode.PAIRED_ONLY,
             onClick = { onModeChange(DeviceFilterMode.PAIRED_ONLY) },
         )

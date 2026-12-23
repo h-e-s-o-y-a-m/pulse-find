@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -51,12 +55,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hes0yam.pulsefind.BuildConfig
+import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.data.AppDatabase
 import com.hes0yam.pulsefind.permissions.RequiredPermissions
 import com.hes0yam.pulsefind.ui.theme.PulseGreen
@@ -107,17 +114,17 @@ fun SettingsScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
             }
             Column {
                 Text("PULSEFIND", style = MaterialTheme.typography.labelLarge, color = PulseGreen, letterSpacing = 1.6.sp)
-                Text("Настройки", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        SectionLabel("Поиск устройств")
+        SectionLabel(stringResource(R.string.settings_section_search))
         SettingsCard {
             SettingsRow(
-                title = "Только сопряжённые устройства",
-                subtitle = "Скрывать в списке и на радаре все несопряжённые BLE-устройства поблизости",
+                title = stringResource(R.string.settings_paired_only),
+                subtitle = stringResource(R.string.settings_paired_only_hint),
             ) {
                 Switch(
                     checked = filterMode == DeviceFilterMode.PAIRED_ONLY,
@@ -135,34 +142,61 @@ fun SettingsScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        SectionLabel("Введение")
+        SectionLabel(stringResource(R.string.settings_section_language))
+        SettingsCard {
+            val selected = preferences.appLanguage
+            Column(modifier = Modifier.selectableGroup()) {
+                LanguageRow(
+                    title = stringResource(R.string.language_system),
+                    subtitle = stringResource(R.string.language_system_hint),
+                    selected = selected == AppLanguage.SYSTEM,
+                    onClick = { preferences.appLanguage = AppLanguage.SYSTEM },
+                )
+                RowDivider()
+                LanguageRow(
+                    title = stringResource(R.string.language_english),
+                    selected = selected == AppLanguage.ENGLISH,
+                    onClick = { preferences.appLanguage = AppLanguage.ENGLISH },
+                )
+                RowDivider()
+                LanguageRow(
+                    title = stringResource(R.string.language_russian),
+                    selected = selected == AppLanguage.RUSSIAN,
+                    onClick = { preferences.appLanguage = AppLanguage.RUSSIAN },
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        SectionLabel(stringResource(R.string.settings_section_intro))
         SettingsCard {
             ClickableSettingsRow(
                 icon = Icons.Filled.ReplayCircleFilled,
-                title = "Показать введение ещё раз",
-                subtitle = "Честные ограничения Bluetooth-поиска — 4 экрана",
+                title = stringResource(R.string.settings_replay_intro),
+                subtitle = stringResource(R.string.settings_replay_intro_hint),
                 onClick = onReplayOnboarding,
             )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        SectionLabel("Разрешения")
+        SectionLabel(stringResource(R.string.settings_section_permissions))
         SettingsCard {
-            PermissionStatusRow(title = "Bluetooth и геолокация", granted = corePermissionsGranted)
+            PermissionStatusRow(title = stringResource(R.string.settings_permission_core), granted = corePermissionsGranted)
             RowDivider()
             PermissionStatusRow(
-                title = "Геолокация в фоне",
+                title = stringResource(R.string.settings_permission_background),
                 granted = backgroundLocationGranted,
                 subtitle = if (!backgroundLocationGranted) {
-                    "Без неё точка последнего сигнала не сохранится, если экран погашен"
+                    stringResource(R.string.settings_permission_background_hint)
                 } else {
                     null
                 },
             )
             RowDivider()
             ClickableSettingsRow(
-                title = "Открыть настройки приложения",
+                title = stringResource(R.string.settings_open_app_settings),
                 onClick = {
                     val intent = Intent(
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -175,12 +209,12 @@ fun SettingsScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        SectionLabel("Данные")
+        SectionLabel(stringResource(R.string.settings_section_data))
         SettingsCard {
             ClickableSettingsRow(
                 icon = Icons.Filled.DeleteOutline,
-                title = "Очистить историю обнаружений",
-                subtitle = "Удалит все сохранённые точки последнего сигнала",
+                title = stringResource(R.string.settings_clear_history),
+                subtitle = stringResource(R.string.settings_clear_history_hint),
                 onClick = { showClearHistoryConfirm = true },
                 tint = PulseRed,
             )
@@ -194,7 +228,7 @@ fun SettingsScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
         ) {
             Text("PulseFind", style = MaterialTheme.typography.titleMedium, color = PulseTextSecondary)
             Text(
-                text = "Версия ${BuildConfig.VERSION_NAME}",
+                text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
                 color = PulseTextSecondary,
             )
@@ -206,19 +240,19 @@ fun SettingsScreen(onBack: () -> Unit, onReplayOnboarding: () -> Unit) {
     if (showClearHistoryConfirm) {
         AlertDialog(
             onDismissRequest = { showClearHistoryConfirm = false },
-            title = { Text("Очистить историю?") },
-            text = { Text("Все сохранённые точки последнего сигнала будут удалены без возможности восстановления.") },
+            title = { Text(stringResource(R.string.clear_history_title)) },
+            text = { Text(stringResource(R.string.clear_history_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch { db.detectionDao().clearAll() }
                     showClearHistoryConfirm = false
                 }) {
-                    Text("Очистить", color = PulseRed)
+                    Text(stringResource(R.string.clear_history_confirm), color = PulseRed)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryConfirm = false }) {
-                    Text("Отмена")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -269,6 +303,19 @@ private fun SettingsRow(title: String, subtitle: String? = null, trailing: @Comp
 }
 
 @Composable
+private fun LanguageRow(title: String, subtitle: String? = null, selected: Boolean, onClick: () -> Unit) {
+    Box(modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)) {
+        SettingsRow(title = title, subtitle = subtitle) {
+            RadioButton(
+                selected = selected,
+                onClick = null, // the whole row is the click target
+                colors = RadioButtonDefaults.colors(selectedColor = PulseGreen, unselectedColor = PulseTextSecondary),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ClickableSettingsRow(
     title: String,
     subtitle: String? = null,
@@ -315,7 +362,7 @@ private fun PermissionStatusRow(title: String, granted: Boolean, subtitle: Strin
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
             Text(
-                text = subtitle ?: if (granted) "Предоставлено" else "Не предоставлено",
+                text = subtitle ?: if (granted) stringResource(R.string.settings_permission_granted) else stringResource(R.string.settings_permission_denied),
                 style = MaterialTheme.typography.bodyMedium,
                 color = PulseTextSecondary,
             )

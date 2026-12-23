@@ -60,21 +60,21 @@ class ActiveSearchService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun buildNotification() = run {
-        ensureChannel()
+        val strings = ContextCompat.getContextForLanguage(this)
+        ensureChannel(strings)
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("PulseFind ищет устройства")
-            .setContentText("Активное сканирование Bluetooth в реальном времени")
+            .setContentTitle(strings.getString(R.string.notif_search_title))
+            .setContentText(strings.getString(R.string.notif_search_text))
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
 
-    private fun ensureChannel() {
+    private fun ensureChannel(strings: Context) {
         val manager = getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Активный поиск", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_ID, strings.getString(R.string.notif_search_channel), NotificationManager.IMPORTANCE_LOW),
         )
     }
 

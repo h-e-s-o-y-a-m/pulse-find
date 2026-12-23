@@ -33,9 +33,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.signal.ProximityLevel
 import com.hes0yam.pulsefind.ui.theme.PulseAmber
 import com.hes0yam.pulsefind.ui.theme.PulseGreen
@@ -118,9 +120,9 @@ fun RadarView(
     }
 
     val radarDescription = when {
-        !isScanning -> "Радар, сканирование остановлено"
-        devices.isEmpty() -> "Радар, сканирование, устройства пока не найдены"
-        else -> "Радар, сканирование, найдено устройств: ${devices.size}"
+        !isScanning -> stringResource(R.string.radar_stopped_description)
+        devices.isEmpty() -> stringResource(R.string.radar_empty_description)
+        else -> stringResource(R.string.radar_devices_description, devices.size)
     }
 
     BoxWithConstraints(modifier = modifier) {

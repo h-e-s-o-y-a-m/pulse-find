@@ -112,7 +112,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
         }
 
         Text(
-            text = "ШАГ ${pagerState.currentPage + 1} ИЗ ${pages.size}",
+            text = stringResource(R.string.onboarding_step, pagerState.currentPage + 1, pages.size),
             style = MaterialTheme.typography.labelSmall,
             color = PulseGreen,
             letterSpacing = 1.4.sp,

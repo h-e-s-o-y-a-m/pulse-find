@@ -32,10 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hes0yam.pulsefind.R
 import com.hes0yam.pulsefind.data.AppDatabase
 import com.hes0yam.pulsefind.data.Detection
 import com.hes0yam.pulsefind.ui.theme.PulseSurface
@@ -64,8 +66,8 @@ fun HistoryScreen(onBack: () -> Unit) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
             }
             Column {
-                Text("ВАШИ НАХОДКИ", style = MaterialTheme.typography.labelLarge, color = PulseGreen, letterSpacing = 1.6.sp)
-                Text("История", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(stringResource(R.string.history_label), style = MaterialTheme.typography.labelLarge, color = PulseGreen, letterSpacing = 1.6.sp)
+                Text(stringResource(R.string.history_title), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
             }
         }
 
@@ -82,10 +84,10 @@ fun HistoryScreen(onBack: () -> Unit) {
             ) {
                 Icon(Icons.Filled.LocationOn, contentDescription = null, tint = PulseGreen, modifier = Modifier.size(34.dp))
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Здесь появятся ваши находки", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Последняя точка сохранится, когда сопряжённое устройство потеряет связь.",
+                    text = stringResource(R.string.history_empty_text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = PulseTextSecondary,
                     textAlign = TextAlign.Center,
@@ -110,8 +112,9 @@ private fun DetectionRow(detection: Detection) {
             .border(BorderStroke(1.dp, PulseSurfaceVariant), RoundedCornerShape(14.dp))
             .padding(16.dp),
     ) {
-        val formatted = remember(detection.timestampMillis) {
-            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("ru")).format(Date(detection.timestampMillis))
+        val locale = Locale(stringResource(R.string.ui_language))
+        val formatted = remember(detection.timestampMillis, locale) {
+            SimpleDateFormat("dd MMM yyyy, HH:mm", locale).format(Date(detection.timestampMillis))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -130,10 +133,10 @@ private fun DetectionRow(detection: Detection) {
             }
         }
         Spacer(modifier = Modifier.height(14.dp))
-        Text("КООРДИНАТЫ", style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary, letterSpacing = 1.sp)
+        Text(stringResource(R.string.history_coordinates), style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary, letterSpacing = 1.sp)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "%.5f, %.5f".format(detection.latitude, detection.longitude),
+            text = "%.5f, %.5f".format(locale, detection.latitude, detection.longitude),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
