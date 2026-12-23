@@ -17,7 +17,10 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val onboardingDone = MutableStateFlow(false)
+    // null until DataStore has been read. PulseFindApp picks its start screen
+    // once, so composing it with a guessed "false" would show onboarding
+    // again on every cold start.
+    private val onboardingDone = MutableStateFlow<Boolean?>(null)
     private val permissionsGranted = MutableStateFlow(false)
 
     private val requestPermissionsLauncher = registerForActivityResult(
@@ -45,11 +48,13 @@ class MainActivity : ComponentActivity() {
             val granted by permissionsGranted.collectAsStateWithLifecycle()
 
             PulseFindTheme {
-                PulseFindApp(
-                    onboardingDone = done,
-                    permissionsGranted = granted,
-                    onRequestPermissions = { requestPermissionsLauncher.launch(RequiredPermissions.list()) },
-                )
+                done?.let { isOnboardingDone ->
+                    PulseFindApp(
+                        onboardingDone = isOnboardingDone,
+                        permissionsGranted = granted,
+                        onRequestPermissions = { requestPermissionsLauncher.launch(RequiredPermissions.list()) },
+                    )
+                }
             }
         }
     }

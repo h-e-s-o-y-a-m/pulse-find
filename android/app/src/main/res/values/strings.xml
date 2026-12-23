@@ -32,6 +32,7 @@
     <string name="search_play_sound">Включить звук</string>
     <string name="search_last_location">Последнее местоположение</string>
     <string name="search_build_route">Построить маршрут</string>
+    <string name="search_no_map_app">Не найдено приложение с картами</string>
     <string name="search_device_found">Устройство найдено!</string>
     <string name="proximity_cold">Холодно</string>
     <string name="proximity_warm">Тепло</string>

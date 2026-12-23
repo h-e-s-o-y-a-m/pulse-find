@@ -1,10 +1,12 @@
 package com.hes0yam.pulsefind.search
 
 import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -364,11 +366,15 @@ fun ActiveSearchScreen(device: BleDevice, onBack: () -> Unit) {
                 OutlinedButton(
                     onClick = {
                         val uri = Uri.parse(
-                            "geo:${detection.latitude},${detection.longitude}?q=${detection.latitude},${detection.longitude}(${detection.deviceName})",
+                            "geo:${detection.latitude},${detection.longitude}?q=${detection.latitude},${detection.longitude}(${Uri.encode(detection.deviceName)})",
                         )
                         val intent = Intent(Intent.ACTION_VIEW, uri)
-                        if (intent.resolveActivity(context.packageManager) != null) {
+                        // No resolveActivity() check: on Android 11+ package visibility
+                        // hides map apps from it, so it would report none installed.
+                        try {
                             context.startActivity(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, R.string.search_no_map_app, Toast.LENGTH_LONG).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
